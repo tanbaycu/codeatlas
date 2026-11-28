@@ -1,0 +1,11 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+allowBuilds:
+  esbuild: true
+  onnxruntime-node: true
+  protobufjs: true
+  sharp: true
+minimumReleaseAgeExclude:
+  - lucide-react@1.81.0
+  - vite@8.4.0

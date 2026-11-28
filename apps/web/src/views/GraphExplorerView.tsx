@@ -1,0 +1,535 @@
+import {
+  AlertTriangle,
+  Filter,
+  Layers,
+  Loader2,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ApiRequestError, getRepoCycles, getRepoGraph } from '../api/client.js';
+import { CyclesDrawer } from '../components/CyclesDrawer.js';
+import { NodeInspectorDrawer } from '../components/NodeInspectorDrawer.js';
+import { SigmaGraphCanvas } from '../components/SigmaGraphCanvas.js';
+import {
+  buildSigmaGraph,
+  EDGE_KIND_COLORS,
+  recomputeForceLayout,
+} from '../graph/buildSigmaGraph.js';
+import {
+  ALL_EDGE_KINDS,
+  type CyclesResponse,
+  type EdgeKind,
+  type GraphOverlayMode,
+  type GraphViewLevel,
+  type GraphViewResponse,
+  type LanguageFilter,
+  type SccCluster,
+} from '../types/codeatlas.js';
+
+interface GraphExplorerViewProps {
+  repoId: string;
+  initialFocusNodeId?: string | null;
+  initialFocusClusterId?: string | null;
+  onSimulateImpact: (nodeId: string) => void;
+}
+
+export function GraphExplorerView({
+  repoId,
+  initialFocusNodeId,
+  initialFocusClusterId,
+  onSimulateImpact,
+}: GraphExplorerViewProps) {
+  const [level, setLevel] = useState<GraphViewLevel>('all');
+  const [languageFilter, setLanguageFilter] = useState<LanguageFilter>('all');
+  const [enabledEdgeKinds, setEnabledEdgeKinds] = useState<Set<EdgeKind>>(
+    () => new Set(ALL_EDGE_KINDS),
+  );
+  const [overlayMode, setOverlayMode] = useState<GraphOverlayMode>('language');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [graphResponse, setGraphResponse] = useState<GraphViewResponse | null>(null);
+  const [cyclesResponse, setCyclesResponse] = useState<CyclesResponse | null>(null);
+  const [loadingGraph, setLoadingGraph] = useState(false);
+  const [loadingCycles, setLoadingCycles] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
+    initialFocusNodeId ?? null,
+  );
+  const [cameraFocusNodeId, setCameraFocusNodeId] = useState<string | null>(
+    initialFocusNodeId ?? null,
+  );
+  const [activeCluster, setActiveCluster] = useState<SccCluster | null>(null);
+  const [cyclesDrawerOpen, setCyclesDrawerOpen] = useState(false);
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
+  const [layoutVersion, setLayoutVersion] = useState(0);
+
+  // Khi đổi repo, xóa trạng thái focus cũ nếu không có điều hướng chủ đích
+  useEffect(() => {
+    if (!initialFocusNodeId) {
+      setSelectedNodeId(null);
+      setCameraFocusNodeId(null);
+    }
+    if (!initialFocusClusterId) {
+      setActiveCluster(null);
+    }
+  }, [repoId, initialFocusNodeId, initialFocusClusterId]);
+
+  // Khi người dùng điều hướng từ Metrics table tới một node hoặc SCC cluster cụ thể
+  useEffect(() => {
+    if (initialFocusNodeId) {
+      setSelectedNodeId(initialFocusNodeId);
+      setCameraFocusNodeId(initialFocusNodeId);
+    }
+  }, [initialFocusNodeId]);
+
+  useEffect(() => {
+    if (!repoId) return;
+    let cancelled = false;
+    setLoadingGraph(true);
+    setErrorMsg(null);
+
+    getRepoGraph(repoId, { level, limit: 1500 })
+      .then((res) => {
+        if (!cancelled) {
+          setGraphResponse(res);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiRequestError) {
+          setErrorMsg(`[${err.code}] ${err.message}`);
+        } else {
+          setErrorMsg(err instanceof Error ? err.message : 'Không tải được đồ thị.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingGraph(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repoId, level]);
+
+  useEffect(() => {
+    if (!repoId) return;
+    let cancelled = false;
+    setLoadingCycles(true);
+
+    getRepoCycles(repoId)
+      .then((res) => {
+        if (cancelled) return;
+        setCyclesResponse(res);
+        if (initialFocusClusterId) {
+          const matched = res.clusters.find((c) => c.id === initialFocusClusterId);
+          if (matched) {
+            setOverlayMode('cycles');
+            setActiveCluster(matched);
+            setCyclesDrawerOpen(true);
+            setSelectedNodeId(null);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCyclesResponse(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCycles(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repoId, initialFocusClusterId]);
+
+  const cycleSets = useMemo(() => {
+    const cycleNodeIds = new Set<string>();
+    const cycleEdgeIds = new Set<string>();
+    if (cyclesResponse) {
+      for (const cluster of cyclesResponse.clusters) {
+        if (!cluster.isCycle) continue;
+        for (const id of cluster.nodeIds) {
+          cycleNodeIds.add(id);
+        }
+      }
+      for (const edge of cyclesResponse.internalEdges) {
+        cycleEdgeIds.add(edge.id);
+      }
+    }
+    return { cycleNodeIds, cycleEdgeIds };
+  }, [cyclesResponse]);
+
+  const built = useMemo(() => {
+    return buildSigmaGraph({
+      nodes: graphResponse?.nodes ?? [],
+      edges: graphResponse?.edges ?? [],
+      overlayMode,
+      cycleNodeIds: cycleSets.cycleNodeIds,
+      cycleEdgeIds: cycleSets.cycleEdgeIds,
+      layoutIterations: 95,
+    });
+  }, [graphResponse, overlayMode, cycleSets, layoutVersion]);
+
+  const cycleCount = cyclesResponse?.totalCycles ?? 0;
+
+  const highlightedCycleNodeIds = useMemo(() => {
+    if (!activeCluster) return null;
+    return new Set(activeCluster.nodeIds);
+  }, [activeCluster]);
+
+  const toggleEdgeKind = (kind: EdgeKind) => {
+    setEnabledEdgeKinds((prev) => {
+      const next = new Set(prev);
+      if (next.has(kind)) {
+        next.delete(kind);
+      } else {
+        next.add(kind);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectCycleCluster = (cluster: SccCluster) => {
+    setOverlayMode('cycles');
+    setSelectedNodeId(null);
+    const missingInCurrentGraph = cluster.nodeIds.some((id) => !built.graph.hasNode(id));
+    if (missingInCurrentGraph && level !== 'all') {
+      setLevel('all');
+    }
+    setActiveCluster(cluster);
+  };
+
+  const handleSelectNodeFromGraphOrDrawer = (nodeId: string) => {
+    setActiveCluster(null);
+    setSelectedNodeId(nodeId);
+    setCameraFocusNodeId(nodeId);
+  };
+
+  const handleRecomputeLayout = () => {
+    recomputeForceLayout(built.graph, 120);
+    setLayoutVersion((v) => v + 1);
+  };
+
+  const controlsContent = (
+    <div className="space-y-4 p-4">
+      {/* Level */}
+      <section>
+        <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8B949E]">
+          <Layers className="h-3.5 w-3.5 text-[#22D3EE]" aria-hidden="true" />
+          <span>Tầng Đồ thị (Graph Level)</span>
+        </h3>
+        <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg border border-[#1F2937] bg-[#0B0F14] p-1">
+          {(
+            [
+              { id: 'file', label: 'File' },
+              { id: 'all', label: 'Multi-Layer' },
+              { id: 'symbol', label: 'Symbol' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setLevel(item.id)}
+              aria-pressed={level === item.id}
+              className={`wb-interactive min-h-[36px] rounded px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${
+                level === item.id
+                  ? 'bg-[#22D3EE] text-[#0B0F14] font-semibold'
+                  : 'text-[#8B949E] hover:text-[#E6EDF3]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Instant Search */}
+      <section>
+        <label
+          htmlFor="explorer-node-search"
+          className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8B949E]"
+        >
+          <Search className="h-3.5 w-3.5 text-[#22D3EE]" aria-hidden="true" />
+          <span>Tìm kiếm Node tức thì</span>
+        </label>
+        <div className="relative mt-2">
+          <input
+            id="explorer-node-search"
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tên hàm, class hoặc filePath..."
+            className="min-h-[40px] w-full rounded-md border border-[#1F2937] bg-[#0B0F14] py-1.5 pl-3 pr-8 font-mono text-xs text-[#E6EDF3] placeholder:text-[#6E7681] focus-visible:border-[#22D3EE] focus-visible:outline-none"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Xóa từ khóa tìm kiếm"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#8B949E] hover:text-[#E6EDF3]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+      </section>
+
+      {/* Language Filter */}
+      <section>
+        <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8B949E]">
+          <Filter className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />
+          <span>Bộ lọc Ngôn ngữ</span>
+        </h3>
+        <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg border border-[#1F2937] bg-[#0B0F14] p-1">
+          {(
+            [
+              { id: 'all', label: 'Tất cả' },
+              { id: 'ts_js', label: 'TS / JS' },
+              { id: 'python', label: 'Python' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setLanguageFilter(item.id)}
+              aria-pressed={languageFilter === item.id}
+              className={`wb-interactive min-h-[36px] rounded px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${
+                languageFilter === item.id
+                  ? 'bg-[#161D27] text-[#E6EDF3] border border-[#22D3EE]/50'
+                  : 'text-[#8B949E] hover:text-[#E6EDF3]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Color Overlay Mode */}
+      <section>
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#8B949E]">
+          Chế độ Tô màu (Color Overlay)
+        </h3>
+        <div className="mt-2 space-y-1.5">
+          {(
+            [
+              {
+                id: 'language',
+                title: 'Ngôn ngữ / Loại node',
+                desc: 'TS Cyan · JS Gold · Python Emerald',
+              },
+              {
+                id: 'pagerank',
+                title: 'PageRank Heatmap',
+                desc: 'Kích thước & màu theo độ trung tâm Weighted PageRank',
+              },
+              {
+                id: 'cycles',
+                title: 'Tarjan SCC Cycles',
+                desc: 'Đánh dấu Crimson các cụm phụ thuộc vòng',
+              },
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => setOverlayMode(mode.id)}
+              aria-pressed={overlayMode === mode.id}
+              className={`wb-interactive w-full rounded-lg border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${
+                overlayMode === mode.id
+                  ? 'border-[#22D3EE]/60 bg-[#22D3EE]/10'
+                  : 'border-[#1F2937] bg-[#161D27] hover:border-[#334155]'
+              }`}
+            >
+              <div className="text-xs font-medium text-[#E6EDF3]">{mode.title}</div>
+              <div className="mt-0.5 text-[11px] text-[#8B949E]">{mode.desc}</div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Edge Kinds */}
+      <section>
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#8B949E]">
+          Loại Cạnh Phụ thuộc (Edge Kinds)
+        </h3>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {ALL_EDGE_KINDS.map((kind) => {
+            const enabled = enabledEdgeKinds.has(kind);
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => toggleEdgeKind(kind)}
+                aria-pressed={enabled}
+                className={`wb-interactive inline-flex min-h-[34px] items-center gap-1.5 rounded-md border px-2.5 font-mono text-[11px] font-medium focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${
+                  enabled
+                    ? 'border-[#334155] bg-[#161D27] text-[#E6EDF3]'
+                    : 'border-[#1F2937] bg-[#0B0F14] text-[#6E7681] opacity-60'
+                }`}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: EDGE_KIND_COLORS[kind] }}
+                />
+                <span>{kind}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Nút mở Tarjan SCC Cycles Panel */}
+      <section className="border-t border-[#1F2937] pt-3">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedNodeId(null);
+            setCyclesDrawerOpen((prev) => !prev);
+          }}
+          className={`wb-interactive flex min-h-[42px] w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${
+            cycleCount > 0
+              ? 'border-[#F43F5E]/40 bg-[#F43F5E]/10 text-[#FDA4AF] hover:bg-[#F43F5E]/20'
+              : 'border-[#1F2937] bg-[#161D27] text-[#8B949E] hover:text-[#E6EDF3]'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2">
+            <RefreshCw className="h-4 w-4 text-[#F43F5E]" aria-hidden="true" />
+            <span>Tarjan SCC Cycles</span>
+          </span>
+          <span className="rounded bg-[#0B0F14] px-2 py-0.5 font-mono text-[11px] tabular-nums">
+            {cycleCount}
+          </span>
+        </button>
+      </section>
+    </div>
+  );
+
+  return (
+    <div className="relative flex h-[calc(100dvh-152px)] min-h-[500px] w-full overflow-hidden bg-[#0B0F14] sm:h-[calc(100dvh-106px)]">
+      {mobileControlsOpen ? (
+        <div
+          className="fixed inset-0 z-30 bg-[#0B0F14]/75 lg:hidden"
+          onClick={() => setMobileControlsOpen(false)}
+          aria-hidden="true"
+        />
+      ) : null}
+
+      {/* Một Sidebar responsive duy nhất để tránh trùng DOM ID */}
+      <aside
+        aria-label="Bộ lọc và điều khiển Graph Explorer"
+        className={`${
+          mobileControlsOpen
+            ? 'fixed inset-y-0 left-0 z-40 flex w-80 max-w-[85vw] shadow-2xl'
+            : 'hidden'
+        } h-full shrink-0 flex-col overflow-y-auto border-r border-[#1F2937] bg-[#11161D] lg:static lg:z-auto lg:flex lg:w-72 lg:shadow-none`}
+      >
+        <div className="flex items-center justify-between border-b border-[#1F2937] px-4 py-3 lg:hidden">
+          <span className="text-sm font-semibold text-[#E6EDF3]">
+            Bộ lọc &amp; Overlay
+          </span>
+          <button
+            type="button"
+            onClick={() => setMobileControlsOpen(false)}
+            aria-label="Đóng bộ lọc"
+            className="inline-flex h-9 w-9 items-center justify-center rounded text-[#8B949E] hover:text-[#E6EDF3]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {controlsContent}
+      </aside>
+
+      {/* Vùng Canvas chính */}
+      <div className="relative flex-1 overflow-hidden">
+        {/* Nút mở bộ lọc trên mobile/tablet */}
+        <div className="absolute right-3 top-3 z-20 flex items-center gap-2 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileControlsOpen(true)}
+            className="wb-interactive inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#1F2937] bg-[#11161D]/95 px-3 text-xs font-medium text-[#E6EDF3] shadow-lg backdrop-blur-sm"
+          >
+            <SlidersHorizontal className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
+            <span>Bộ lọc</span>
+          </button>
+        </div>
+
+        {graphResponse?.truncated ? (
+          <div className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-md border border-[#F59E0B]/40 bg-[#161D27]/95 px-3 py-1.5 text-[11px] text-[#FCD34D] shadow-lg backdrop-blur-sm tabular-nums">
+            Đang hiển thị {graphResponse.nodes.length}/{graphResponse.totalNodesInRepo} nodes (giới
+            hạn render để giữ WebGL mượt).
+          </div>
+        ) : null}
+
+        {loadingGraph ? (
+          <div className="flex h-full items-center justify-center gap-2.5 text-sm text-[#8B949E]">
+            <Loader2 className="h-5 w-5 animate-spin text-[#22D3EE]" />
+            <span>Đang tải cấu trúc đồ thị từ SQLite...</span>
+          </div>
+        ) : errorMsg ? (
+          <div className="flex h-full items-center justify-center p-6">
+            <div className="max-w-md rounded-lg border border-[#F43F5E]/40 bg-[#161D27] p-4 text-xs text-[#FDA4AF]">
+              <div className="flex items-center gap-2 font-semibold text-[#F43F5E]">
+                <AlertTriangle className="h-4 w-4" />
+                <span>Lỗi tải đồ thị</span>
+              </div>
+              <p className="mt-1.5">{errorMsg}</p>
+            </div>
+          </div>
+        ) : (
+          <SigmaGraphCanvas
+            graph={built.graph}
+            languageFilter={languageFilter}
+            enabledEdgeKinds={enabledEdgeKinds}
+            searchQuery={searchQuery}
+            selectedNodeId={selectedNodeId}
+            focusNodeId={cameraFocusNodeId}
+            focusNodeIds={activeCluster?.nodeIds ?? null}
+            highlightedCycleNodeIds={highlightedCycleNodeIds}
+            overlayMode={overlayMode}
+            onSelectNode={handleSelectNodeFromGraphOrDrawer}
+            onClearSelection={() => {
+              setSelectedNodeId(null);
+              setActiveCluster(null);
+            }}
+            onRecomputeLayout={handleRecomputeLayout}
+          />
+        )}
+      </div>
+
+      {/* Node Inspector hoặc Tarjan Cycles Drawer */}
+      {selectedNodeId ? (
+        <NodeInspectorDrawer
+          repoId={repoId}
+          nodeId={selectedNodeId}
+          onClose={() => setSelectedNodeId(null)}
+          onSelectNeighbor={handleSelectNodeFromGraphOrDrawer}
+          onSimulateImpact={onSimulateImpact}
+          onInspectCycle={(sccId) => {
+            const matched = cyclesResponse?.clusters.find((c) => c.id === sccId);
+            setSelectedNodeId(null);
+            setCyclesDrawerOpen(true);
+            if (matched) handleSelectCycleCluster(matched);
+          }}
+        />
+      ) : (
+        <CyclesDrawer
+          open={cyclesDrawerOpen}
+          loading={loadingCycles}
+          cycles={cyclesResponse}
+          activeClusterId={activeCluster?.id ?? null}
+          onClose={() => {
+            setCyclesDrawerOpen(false);
+            setActiveCluster(null);
+          }}
+          onSelectCluster={handleSelectCycleCluster}
+          onSelectNode={handleSelectNodeFromGraphOrDrawer}
+        />
+      )}
+    </div>
+  );
+}

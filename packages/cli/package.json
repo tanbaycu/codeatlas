@@ -1,0 +1,19 @@
+{
+  "name": "@codeatlas/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "codeatlas": "./dist/index.js"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --customConditions @codeatlas/source",
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@codeatlas/benchmark": "workspace:*",
+    "@codeatlas/core": "workspace:*",
+    "commander": "^15.1.0"
+  }
+}

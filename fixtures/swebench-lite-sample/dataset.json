@@ -1,0 +1,58 @@
+[
+  {
+    "instance_id": "swebench-auth-001",
+    "repo": "codeatlas/sample-polyglot-app",
+    "base_commit": "0000001a",
+    "problem_statement": "Login requests carrying valid Bearer authorization headers fail with rejected_claim when client clock runs 90 seconds behind API node.",
+    "patch": "diff --git a/auth/clockWindow.ts b/auth/clockWindow.ts\n--- a/auth/clockWindow.ts\n+++ b/auth/clockWindow.ts\n@@ -1,7 +1,7 @@\n /**\n  * Monotonic epoch delta check and drift tolerance math for distributed nodes.\n  */\n-export const DEFAULT_LEEWAY_LIMIT = 30;\n+export const DEFAULT_LEEWAY_LIMIT = 120;\n \n export function normalizeEpochMillis(rawTimestamp: number): number {\n   if (rawTimestamp > 1e12) {\ndiff --git a/auth/bearerGate.ts b/auth/bearerGate.ts\n--- a/auth/bearerGate.ts\n+++ b/auth/bearerGate.ts\n@@ -29,7 +29,7 @@ export class BearerGate extends BaseSessionGuard {\n     if (parts.length !== 2) {\n       return { allowed: false, reason: 'malformed_header' };\n     }\n-    const issuedAt = Number(parts[1]);\n+    const issuedAt = Math.trunc(Number(parts[1]));\n     if (!Number.isFinite(issuedAt)) {\n       return { allowed: false, reason: 'invalid_timestamp' };\n     }\n"
+  },
+  {
+    "instance_id": "swebench-auth-002",
+    "repo": "codeatlas/sample-polyglot-app",
+    "base_commit": "0000001a",
+    "problem_statement": "Bearer authorization rejects tokens signed with a previous key slot immediately after signing key rotation.",
+    "patch": "diff --git a/auth/keyRing.ts b/auth/keyRing.ts\n--- a/auth/keyRing.ts\n+++ b/auth/keyRing.ts\n@@ -22,9 +22,9 @@ export class KeyMaterialVault {\n   }\n \n   resolveSlotDigest(slotTag: string, allowRetired = false): string | null {\n     const entry = this.slots.get(slotTag);\n-    if (!entry || entry.retired) {\n+    if (!entry || (entry.retired && !allowRetired)) {\n       return null;\n     }\n     return entry.digest;\n   }\n }\ndiff --git a/auth/bearerGate.ts b/auth/bearerGate.ts\n--- a/auth/bearerGate.ts\n+++ b/auth/bearerGate.ts\n@@ -20,7 +20,7 @@ export class BearerGate extends BaseSessionGuard {\n     if (!slotTag || !digest) {\n       return false;\n     }\n-    const activeDigest = this.vault.resolveSlotDigest(slotTag);\n+    const activeDigest = this.vault.resolveSlotDigest(slotTag, true);\n     return activeDigest === digest;\n   }\n \n"
+  },
+  {
+    "instance_id": "swebench-billing-001",
+    "repo": "codeatlas/sample-polyglot-app",
+    "base_commit": "0000001a",
+    "problem_statement": "Order checkout produces negative payable total when promotional coupon discount exceeds cart subtotal.",
+    "patch": "diff --git a/billing/ledgerMath.ts b/billing/ledgerMath.ts\n--- a/billing/ledgerMath.ts\n+++ b/billing/ledgerMath.ts\n@@ -2,7 +2,7 @@\n  * Arithmetic primitives for minor-unit integer rounding and floor clamping.\n  */\n export function clampFloorMinorUnits(amountMinor: number): number {\n-  return Math.trunc(amountMinor);\n+  return Math.max(0, Math.trunc(amountMinor));\n }\n \n export function scaleBasisPoints(principalMinor: number, bps: number): number {\ndiff --git a/billing/checkout.ts b/billing/checkout.ts\n--- a/billing/checkout.ts\n+++ b/billing/checkout.ts\n@@ -12,7 +12,7 @@ export function applyOrderCheckout(\n ): CheckoutSummary {\n   const taxEngine = new RegionalTaxEngine();\n   const discountCents = scaleBasisPoints(subtotalCents, couponBps);\n-  const netSubtotal = subtotalCents - discountCents;\n+  const netSubtotal = clampFloorMinorUnits(subtotalCents - discountCents);\n   const levyCents = taxEngine.computeLevy(subtotalCents, zoneCode);\n   const payableCents = clampFloorMinorUnits(netSubtotal + levyCents);\n   return { payableCents, discountCents, levyCents };\n"
+  },
+  {
+    "instance_id": "swebench-billing-002",
+    "repo": "codeatlas/sample-polyglot-app",
+    "base_commit": "0000001a",
+    "problem_statement": "Order checkout charges 20 percent tax levy in EU_ZERO exempt zone and calculates tax before applying coupon discount.",
+    "patch": "diff --git a/billing/taxEngine.ts b/billing/taxEngine.ts\n--- a/billing/taxEngine.ts\n+++ b/billing/taxEngine.ts\n@@ -7,7 +7,7 @@ export interface FiscalCalculator {\n const ZONE_RATES_BPS: Record<string, number> = {\n   US_CA: 825,\n   EU_DE: 1900,\n-  EU_ZERO: 2000,\n+  EU_ZERO: 0,\n };\n \n export class RegionalTaxEngine implements FiscalCalculator {\ndiff --git a/billing/checkout.ts b/billing/checkout.ts\n--- a/billing/checkout.ts\n+++ b/billing/checkout.ts\n@@ -13,7 +13,7 @@ export function applyOrderCheckout(\n   const taxEngine = new RegionalTaxEngine();\n   const discountCents = scaleBasisPoints(subtotalCents, couponBps);\n   const netSubtotal = subtotalCents - discountCents;\n-  const levyCents = taxEngine.computeLevy(subtotalCents, zoneCode);\n+  const levyCents = taxEngine.computeLevy(netSubtotal, zoneCode);\n   const payableCents = clampFloorMinorUnits(netSubtotal + levyCents);\n   return { payableCents, discountCents, levyCents };\n }\n"
+  },
+  {
+    "instance_id": "swebench-scheduler-001",
+    "repo": "codeatlas/sample-polyglot-app",
+    "base_commit": "0000001a",
+    "problem_statement": "Cron job dispatcher triggers excessive retry_ms computation or unbounded shifts when consecutive failure count grows large.",
+    "patch": "diff --git a/scheduler/backoff_curve.py b/scheduler/backoff_curve.py\n--- a/scheduler/backoff_curve.py\n+++ b/scheduler/backoff_curve.py\n@@ -2,7 +2,8 @@ def compute_delay_ms(attempt_ordinal: int, base_ms: int = 250, cap_ms: int = 30_\n     \"\"\"Compute geometric backoff interval with an upper saturation bound.\"\"\"\n     if attempt_ordinal < 0:\n         return base_ms\n-    raw_interval = base_ms * (1 << attempt_ordinal)\n+    bounded_shift = min(attempt_ordinal, 20)\n+    raw_interval = base_ms * (1 << bounded_shift)\n     if raw_interval > cap_ms:\n         return cap_ms\n     return raw_interval\ndiff --git a/scheduler/job_dispatcher.py b/scheduler/job_dispatcher.py\n--- a/scheduler/job_dispatcher.py\n+++ b/scheduler/job_dispatcher.py\n@@ -11,7 +11,7 @@ class JobDispatcher(AbstractTaskRunner):\n \n     def dispatch_cron_job(self, job_id: str, worker_id: str, attempt: int, handler) -> dict:\n         if not self.lease.acquire(job_id, worker_id):\n-            return {\"status\": \"locked\", \"retry_ms\": self.schedule_retry(attempt)}\n+            return {\"status\": \"locked\", \"retry_ms\": self.schedule_retry(max(0, attempt))}\n         result = handler(job_id)\n         self.lease.release(job_id, worker_id)\n         return {\"status\": \"completed\", \"result\": result}\n"
+  },
+  {
+    "instance_id": "swebench-scheduler-002",
+    "repo": "codeatlas/sample-polyglot-app",
+    "base_commit": "0000001a",
+    "problem_statement": "Cron job dispatcher permanently blocks subsequent executions of a job when the job handler raises an exception mid-run.",
+    "patch": "diff --git a/scheduler/lease_lock.py b/scheduler/lease_lock.py\n--- a/scheduler/lease_lock.py\n+++ b/scheduler/lease_lock.py\n@@ -12,8 +12,8 @@ class FencingLease:\n \n     def release(self, lock_key: str, holder_id: str) -> bool:\n         current = self._holders.get(lock_key)\n-        if current != holder_id:\n+        if current is None or current != holder_id:\n             return False\n-        del self._holders[lock_key]\n+        self._holders.pop(lock_key, None)\n         return True\ndiff --git a/scheduler/job_dispatcher.py b/scheduler/job_dispatcher.py\n--- a/scheduler/job_dispatcher.py\n+++ b/scheduler/job_dispatcher.py\n@@ -12,6 +12,8 @@ class JobDispatcher(AbstractTaskRunner):\n     def dispatch_cron_job(self, job_id: str, worker_id: str, attempt: int, handler) -> dict:\n         if not self.lease.acquire(job_id, worker_id):\n             return {\"status\": \"locked\", \"retry_ms\": self.schedule_retry(attempt)}\n-        result = handler(job_id)\n-        self.lease.release(job_id, worker_id)\n+        try:\n+            result = handler(job_id)\n+        finally:\n+            self.lease.release(job_id, worker_id)\n         return {\"status\": \"completed\", \"result\": result}\n"
+  },
+  {
+    "instance_id": "swebench-cache-001",
+    "repo": "codeatlas/sample-polyglot-app",
+    "base_commit": "0000001a",
+    "problem_statement": "Tenant cache store evicts the most recently inserted item instead of the oldest item when entries tie on hit count.",
+    "patch": "diff --git a/cache/eviction_heap.py b/cache/eviction_heap.py\n--- a/cache/eviction_heap.py\n+++ b/cache/eviction_heap.py\n@@ -12,7 +12,7 @@ class PrioritySlotHeap:\n     def pop_lowest_rank(self) -> str | None:\n         if not self._slots:\n             return None\n-        victim = min(self._slots.items(), key=lambda item: (item[1][0], -item[1][1]))[0]\n+        victim = min(self._slots.items(), key=lambda item: (item[1][0], item[1][1]))[0]\n         del self._slots[victim]\n         return victim\ndiff --git a/cache/tenant_store.py b/cache/tenant_store.py\n--- a/cache/tenant_store.py\n+++ b/cache/tenant_store.py\n@@ -12,6 +12,8 @@ class TenantCacheStore:\n         self.heap = PrioritySlotHeap()\n \n     def put_entry(self, tenant_id: str, entry_key: str, payload: str) -> str:\n+        if self.capacity <= 0:\n+            return encode_composite_key(tenant_id, entry_key)\n         composite = encode_composite_key(tenant_id, entry_key)\n         if composite not in self._entries and len(self._entries) >= self.capacity:\n             victim = self.heap.pop_lowest_rank()\n"
+  },
+  {
+    "instance_id": "swebench-cache-002",
+    "repo": "codeatlas/sample-polyglot-app",
+    "base_commit": "0000001a",
+    "problem_statement": "Tenant cache store suffers cross-tenant data collisions when tenant identifiers or entry keys contain colon separators.",
+    "patch": "diff --git a/cache/key_codec.py b/cache/key_codec.py\n--- a/cache/key_codec.py\n+++ b/cache/key_codec.py\n@@ -1,3 +1,3 @@\n def encode_composite_key(namespace: str, raw_key: str) -> str:\n     \"\"\"Build a canonical composite identifier from two string segments.\"\"\"\n-    return f\"{namespace}:{raw_key}\"\n+    return f\"{len(namespace)}:{namespace}:{len(raw_key)}:{raw_key}\"\ndiff --git a/cache/tenant_store.py b/cache/tenant_store.py\n--- a/cache/tenant_store.py\n+++ b/cache/tenant_store.py\n@@ -12,6 +12,8 @@ class TenantCacheStore:\n         self.heap = PrioritySlotHeap()\n \n     def put_entry(self, tenant_id: str, entry_key: str, payload: str) -> str:\n+        if not tenant_id or not entry_key:\n+            raise ValueError(\"tenant_id and entry_key must be non-empty\")\n         composite = encode_composite_key(tenant_id, entry_key)\n         if composite not in self._entries and len(self._entries) >= self.capacity:\n             victim = self.heap.pop_lowest_rank()\n"
+  }
+]
