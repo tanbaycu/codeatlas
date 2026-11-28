@@ -1,11 +1,3 @@
-import type { RepoMetricsSummary } from '@codeatlas/core';
-
-/** Cấu trúc tương thích ngược từ skeleton Wave 1 cho các test hiện có. */
-export interface BenchmarkCaseResult {
-  repoName: string;
-  summary: RepoMetricsSummary;
-}
-
 export {
   aggregateRetrievalEvalMetrics,
   computeLatencyPercentiles,

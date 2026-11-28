@@ -43,7 +43,7 @@
 
 ## 2. Kết quả Thực nghiệm Đã Kiểm chứng (`v0.4.0`)
 
-Toàn bộ kết quả dưới đây được đo trực tiếp trên repository CodeAtlas và bộ dữ liệu `fixtures/swebench-lite-sample` (chi tiết đầy đủ xem tại [docs/BENCHMARK_REPORT.md](./docs/BENCHMARK_REPORT.md); bộ test hợp nhất đạt **30/30 test files, 126/126 tests passed**):
+Toàn bộ kết quả dưới đây được đo trực tiếp trên repository CodeAtlas và bộ dữ liệu `fixtures/swebench-lite-sample` (chi tiết đầy đủ xem tại [docs/BENCHMARK_REPORT.md](./docs/BENCHMARK_REPORT.md); bộ test hợp nhất đạt **29/29 test files, 125/125 tests passed** sau lần dọn dẹp phát hành `v0.4.0`):
 
 ### 2.1 Quy mô, Hiệu năng Hệ thống & Cập nhật Gia tăng (`standard` preset)
 - **Hệ thống phân tích tĩnh**: `160` files, `877` symbols, `1037` nodes, `2308` edges | Thông lượng **`23.83 files/s`** | Heap `54.57 MB` | SQLite `17468.71 KB`.
@@ -158,7 +158,8 @@ Chạy CLI qua `tsx` trong workspace bằng `pnpm cli -- <command>` hoặc sau k
 
 ---
 
-## 7. Tài liệu Kiến trúc & Thực nghiệm
+## 7. Tài liệu Kiến trúc, Changelog & Thực nghiệm
 
+- Tổng hợp thay đổi đầy đủ từ `v0.1.0` đến `v0.4.0` và báo cáo dọn dẹp hệ thống: [CHANGELOG.md](./CHANGELOG.md)
 - Đặc tả toán học đồ thị, Louvain Modularity $Q$, Robert C. Martin Main Sequence, DSM, Retrieval Engine, Benchmark Engine và toàn bộ 21 REST API routes: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
 - Báo cáo số liệu thực nghiệm đầy đủ cho CodeAtlas v0.4.0: [docs/BENCHMARK_REPORT.md](./docs/BENCHMARK_REPORT.md)
