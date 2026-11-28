@@ -6,6 +6,7 @@ import {
   exportBenchmarkRun,
   getBenchmarkRun,
   getMetricsExportUrl,
+  getRepoAbstraction,
   getRetrievalProviders,
   getRetrievalStatus,
   listBenchmarkRuns,
@@ -279,5 +280,60 @@ describe('Phase 3 Incremental & Benchmark REST API helpers', () => {
       code: 'BENCHMARK_NOT_FOUND',
       status: 404,
     });
+  });
+
+  it('gọi đúng endpoint GET /api/repos/:repoId/abstraction với bộ tham số mode/depth/resolution', async () => {
+    const requestedUrls: string[] = [];
+    globalThis.fetch = vi.fn(async (input) => {
+      requestedUrls.push(String(input));
+      return new Response(
+        JSON.stringify({
+          repoId: 'repo/alpha',
+          mode: 'community',
+          modules: [],
+          edges: [],
+          cycles: [],
+          dsm: { moduleIds: [], labels: [], layers: [], cells: [], maxWeight: 0 },
+          summary: {
+            mode: 'community',
+            depth: 2,
+            resolution: 1.25,
+            baseNodeCount: 0,
+            baseEdgeCount: 0,
+            moduleCount: 0,
+            superEdgeCount: 0,
+            compressionRatio: 1,
+            modularityQ: 0,
+            layerCount: 0,
+            moduleCycleCount: 0,
+            layerViolationCount: 0,
+            meanInstability: 0,
+            meanAbstractness: 0,
+            meanMainSequenceDistance: 0,
+            pageRankGini: 0,
+            zoneCounts: { mainSequence: 0, zoneOfPain: 0, zoneOfUselessness: 0 },
+            instabilityHistogram: [],
+            degreeHistogram: [],
+            computeTimeMs: 0,
+          },
+          generatedAt: '2026-11-28T00:00:00.000Z',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    await getRepoAbstraction('repo/alpha');
+    const res = await getRepoAbstraction('repo/alpha', {
+      mode: 'community',
+      depth: 2,
+      resolution: 1.25,
+    });
+
+    expect(requestedUrls).toEqual([
+      '/api/repos/repo%2Falpha/abstraction',
+      '/api/repos/repo%2Falpha/abstraction?mode=community&depth=2&resolution=1.25',
+    ]);
+    expect(res.repoId).toBe('repo/alpha');
+    expect(res.summary.modularityQ).toBe(0);
   });
 });

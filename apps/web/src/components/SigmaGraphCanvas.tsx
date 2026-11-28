@@ -189,7 +189,9 @@ export function SigmaGraphCanvas({
           labelGridCellSize: 120,
           labelRenderedSizeThreshold: 5,
           enableEdgeEvents: false,
-          stagePadding: 42,
+          itemSizesReference: 'screen',
+          autoRescaleContent: 'nodes',
+          stagePadding: 56,
           minCameraRatio: 0.08,
           maxCameraRatio: 6,
           zoomDuration: 220,
@@ -436,10 +438,21 @@ export function SigmaGraphCanvas({
             {hoveredAttrs.filePath}
           </div>
           <div className="mt-1.5 flex flex-wrap gap-2.5 font-mono text-[10px] text-[#8B949E] tabular-nums">
-            <span>Kind: {hoveredAttrs.nodeKind}</span>
-            <span>In: {hoveredAttrs.inDegree}</span>
-            <span>Out: {hoveredAttrs.outDegree}</span>
-            <span>PR: {hoveredAttrs.pageRank.toFixed(4)}</span>
+            {hoveredAttrs.isSupernode ? (
+              <>
+                <span>Layer: L{hoveredAttrs.layer ?? 0}</span>
+                <span>Files: {hoveredAttrs.fileCount ?? 0}</span>
+                <span>Ca: {hoveredAttrs.inDegree}</span>
+                <span>Ce: {hoveredAttrs.outDegree}</span>
+              </>
+            ) : (
+              <>
+                <span>Kind: {hoveredAttrs.nodeKind}</span>
+                <span>In: {hoveredAttrs.inDegree}</span>
+                <span>Out: {hoveredAttrs.outDegree}</span>
+                <span>PR: {hoveredAttrs.pageRank.toFixed(4)}</span>
+              </>
+            )}
           </div>
         </div>
       ) : null}
@@ -539,6 +552,33 @@ export function SigmaGraphCanvas({
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-[#334155]" /> Acyclic
+            </span>
+          </>
+        ) : overlayMode === 'layer' ? (
+          <>
+            <span className="inline-flex items-center gap-1 text-[#22D3EE]">
+              <span className="h-2 w-2 rounded-full bg-[#22D3EE]" /> L0 Foundation
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#6EE7B7]">
+              <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Mid Layer
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#FCD34D]">
+              <span className="h-2 w-2 rounded-full bg-[#F59E0B]" /> Vi phạm tầng
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#FDA4AF]">
+              <span className="h-2 w-2 rounded-full bg-[#F43F5E]" /> Top / Cycle
+            </span>
+          </>
+        ) : overlayMode === 'zone' ? (
+          <>
+            <span className="inline-flex items-center gap-1 text-[#6EE7B7]">
+              <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Main Sequence
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#FDA4AF]">
+              <span className="h-2 w-2 rounded-full bg-[#F43F5E]" /> Zone of Pain
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#FCD34D]">
+              <span className="h-2 w-2 rounded-full bg-[#F59E0B]" /> Uselessness
             </span>
           </>
         ) : overlayMode === 'retrieval' ? (

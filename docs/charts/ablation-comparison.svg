@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="470" viewBox="0 0 880 470" role="img" aria-label="Retrieval Ablation Comparison (swebench-lite-sample)">
+  <rect x="0.5" y="0.5" width="879" height="469" rx="12" fill="#0D1117" stroke="#30363D"/>
+  <text x="24" y="32" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Retrieval Ablation Comparison (swebench-lite-sample)</text>
+  <text x="24" y="50" fill="#8B949E" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5">8 cases | provider = hashed-ngram | Graph-Augmented vs BM25: R@5 +15.38%, NDCG@10 +5.83%</text>
+  <rect x="64" y="86" width="788" height="290" rx="6" fill="#161B22" stroke="#30363D"/>
+  <rect x="64" y="62" width="12" height="12" rx="2" fill="#64748B"/>
+  <text x="82" y="72" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600">BM25 Lexical</text>
+  <rect x="229" y="62" width="12" height="12" rx="2" fill="#38BDF8"/>
+  <text x="247" y="72" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600">Vector HNSW</text>
+  <rect x="394" y="62" width="12" height="12" rx="2" fill="#F59E0B"/>
+  <text x="412" y="72" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600">Hybrid RRF</text>
+  <rect x="559" y="62" width="12" height="12" rx="2" fill="#10B981"/>
+  <text x="577" y="72" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600">Graph-Augmented</text>
+  <line x1="64" y1="376.00" x2="852" y2="376.00" stroke="#21262D" stroke-width="1"/>
+  <text x="56" y="380.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">0.00</text>
+  <line x1="64" y1="303.50" x2="852" y2="303.50" stroke="#21262D" stroke-width="1"/>
+  <text x="56" y="307.50" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">0.25</text>
+  <line x1="64" y1="231.00" x2="852" y2="231.00" stroke="#21262D" stroke-width="1"/>
+  <text x="56" y="235.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">0.50</text>
+  <line x1="64" y1="158.50" x2="852" y2="158.50" stroke="#21262D" stroke-width="1"/>
+  <text x="56" y="162.50" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">0.75</text>
+  <line x1="64" y1="86.00" x2="852" y2="86.00" stroke="#21262D" stroke-width="1"/>
+  <text x="56" y="90.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">1.00</text>
+  <text x="162.50" y="400" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="700">Recall@5</text>
+  <rect x="86.50" y="140.38" width="32" height="235.63" rx="3" fill="#64748B"/>
+  <text x="102.50" y="135.38" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.81</text>
+  <rect x="126.50" y="158.50" width="32" height="217.50" rx="3" fill="#38BDF8"/>
+  <text x="142.50" y="153.50" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.75</text>
+  <rect x="166.50" y="122.25" width="32" height="253.75" rx="3" fill="#F59E0B"/>
+  <text x="182.50" y="117.25" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.88</text>
+  <rect x="206.50" y="104.13" width="32" height="271.88" rx="3" fill="#10B981"/>
+  <text x="222.50" y="99.13" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.94</text>
+  <text x="359.50" y="400" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="700">Recall@10</text>
+  <rect x="283.50" y="140.38" width="32" height="235.63" rx="3" fill="#64748B"/>
+  <text x="299.50" y="135.38" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.81</text>
+  <rect x="323.50" y="158.50" width="32" height="217.50" rx="3" fill="#38BDF8"/>
+  <text x="339.50" y="153.50" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.75</text>
+  <rect x="363.50" y="122.25" width="32" height="253.75" rx="3" fill="#F59E0B"/>
+  <text x="379.50" y="117.25" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.88</text>
+  <rect x="403.50" y="104.13" width="32" height="271.88" rx="3" fill="#10B981"/>
+  <text x="419.50" y="99.13" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.94</text>
+  <text x="556.50" y="400" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="700">MRR</text>
+  <rect x="480.50" y="86.00" width="32" height="290.00" rx="3" fill="#64748B"/>
+  <text x="496.50" y="98.00" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">1.00</text>
+  <rect x="520.50" y="104.13" width="32" height="271.88" rx="3" fill="#38BDF8"/>
+  <text x="536.50" y="99.13" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.94</text>
+  <rect x="560.50" y="104.13" width="32" height="271.88" rx="3" fill="#F59E0B"/>
+  <text x="576.50" y="99.13" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.94</text>
+  <rect x="600.50" y="104.13" width="32" height="271.88" rx="3" fill="#10B981"/>
+  <text x="616.50" y="99.13" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.94</text>
+  <text x="753.50" y="400" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="700">NDCG@10</text>
+  <rect x="677.50" y="135.43" width="32" height="240.57" rx="3" fill="#64748B"/>
+  <text x="693.50" y="130.43" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.83</text>
+  <rect x="717.50" y="165.60" width="32" height="210.40" rx="3" fill="#38BDF8"/>
+  <text x="733.50" y="160.60" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.73</text>
+  <rect x="757.50" y="135.43" width="32" height="240.57" rx="3" fill="#F59E0B"/>
+  <text x="773.50" y="130.43" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.83</text>
+  <rect x="797.50" y="121.41" width="32" height="254.59" rx="3" fill="#10B981"/>
+  <text x="813.50" y="116.41" text-anchor="middle" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">0.88</text>
+  <text x="64" y="452" fill="#8B949E" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11">Metric scores normalized in [0.00, 1.00] over deduplicated file rankings.</text>
+</svg>

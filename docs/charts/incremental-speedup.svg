@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="460" viewBox="0 0 860 460" role="img" aria-label="Full Re-index vs Incremental Update (linhtinh)">
+  <rect x="0.5" y="0.5" width="859" height="459" rx="12" fill="#0D1117" stroke="#30363D"/>
+  <text x="24" y="32" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Full Re-index vs Incremental Update (linhtinh)</text>
+  <text x="24" y="50" fill="#8B949E" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5">160 files | avg speedup = 2.47x | max speedup = 4.31x</text>
+  <rect x="72" y="84" width="708" height="290" rx="6" fill="#161B22" stroke="#30363D"/>
+  <rect x="72" y="60" width="12" height="12" rx="2" fill="#38BDF8"/>
+  <text x="90" y="70" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600">Full Re-index (ms)</text>
+  <rect x="237" y="60" width="12" height="12" rx="2" fill="#10B981"/>
+  <text x="255" y="70" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600">Incremental Update (ms)</text>
+  <circle cx="437" cy="66" r="4.5" fill="#F59E0B"/>
+  <text x="449" y="70" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600">Speedup Factor (x)</text>
+  <line x1="72" y1="374.00" x2="780" y2="374.00" stroke="#21262D" stroke-width="1"/>
+  <text x="64" y="378.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">0</text>
+  <text x="788" y="378.00" text-anchor="start" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">0.0x</text>
+  <line x1="72" y1="301.50" x2="780" y2="301.50" stroke="#21262D" stroke-width="1"/>
+  <text x="64" y="305.50" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">3117</text>
+  <text x="788" y="305.50" text-anchor="start" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">1.2x</text>
+  <line x1="72" y1="229.00" x2="780" y2="229.00" stroke="#21262D" stroke-width="1"/>
+  <text x="64" y="233.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">6235</text>
+  <text x="788" y="233.00" text-anchor="start" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">2.5x</text>
+  <line x1="72" y1="156.50" x2="780" y2="156.50" stroke="#21262D" stroke-width="1"/>
+  <text x="64" y="160.50" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">9352</text>
+  <text x="788" y="160.50" text-anchor="start" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">3.7x</text>
+  <line x1="72" y1="84.00" x2="780" y2="84.00" stroke="#21262D" stroke-width="1"/>
+  <text x="64" y="88.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">12470</text>
+  <text x="788" y="88.00" text-anchor="start" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">5.0x</text>
+  <rect x="114.02" y="161.42" width="42.48" height="212.58" rx="3" fill="#38BDF8"/>
+  <text x="135.26" y="156.42" text-anchor="middle" fill="#38BDF8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">9141</text>
+  <rect x="164.50" y="324.71" width="42.48" height="49.29" rx="3" fill="#10B981"/>
+  <text x="185.74" y="319.71" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">2119</text>
+  <text x="160.50" y="394" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700">1 file</text>
+  <text x="160.50" y="410" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Parity OK · -99% parse</text>
+  <rect x="291.02" y="226.53" width="42.48" height="147.47" rx="3" fill="#38BDF8"/>
+  <text x="312.26" y="221.53" text-anchor="middle" fill="#38BDF8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">6341</text>
+  <rect x="341.50" y="299.73" width="42.48" height="74.27" rx="3" fill="#10B981"/>
+  <text x="362.74" y="294.73" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">3193</text>
+  <text x="337.50" y="394" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700">~5% files</text>
+  <text x="337.50" y="410" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Parity OK · -95% parse</text>
+  <rect x="468.02" y="121.83" width="42.48" height="252.17" rx="3" fill="#38BDF8"/>
+  <text x="489.26" y="116.83" text-anchor="middle" fill="#38BDF8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">10843</text>
+  <rect x="518.50" y="269.82" width="42.48" height="104.18" rx="3" fill="#10B981"/>
+  <text x="539.74" y="264.82" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">4480</text>
+  <text x="514.50" y="394" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700">~15% files</text>
+  <text x="514.50" y="410" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Parity OK · -84% parse</text>
+  <rect x="645.02" y="137.74" width="42.48" height="236.26" rx="3" fill="#38BDF8"/>
+  <text x="666.26" y="132.74" text-anchor="middle" fill="#38BDF8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">10159</text>
+  <rect x="695.50" y="173.32" width="42.48" height="200.68" rx="3" fill="#10B981"/>
+  <text x="716.74" y="168.32" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">8629</text>
+  <text x="691.50" y="394" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700">~25% files</text>
+  <text x="691.50" y="410" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Parity OK · -75% parse</text>
+  <polyline points="160.50,121.83 337.50,257.57 514.50,232.41 691.50,304.96" fill="none" stroke="#F59E0B" stroke-width="2.25"/>
+  <circle cx="160.50" cy="121.83" r="4.5" fill="#F59E0B" stroke="#0D1117" stroke-width="1.5"/>
+  <text x="160.50" y="112.83" text-anchor="middle" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">4.31x</text>
+  <circle cx="337.50" cy="257.57" r="4.5" fill="#F59E0B" stroke="#0D1117" stroke-width="1.5"/>
+  <text x="337.50" y="248.57" text-anchor="middle" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">1.99x</text>
+  <circle cx="514.50" cy="232.41" r="4.5" fill="#F59E0B" stroke="#0D1117" stroke-width="1.5"/>
+  <text x="514.50" y="223.41" text-anchor="middle" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">2.42x</text>
+  <circle cx="691.50" cy="304.96" r="4.5" fill="#F59E0B" stroke="#0D1117" stroke-width="1.5"/>
+  <text x="691.50" y="295.96" text-anchor="middle" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">1.18x</text>
+</svg>

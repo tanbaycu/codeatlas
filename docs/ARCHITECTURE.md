@@ -150,10 +150,15 @@ Kết quả kiểm chứng thực tế trên môi trường mục tiêu (**Windo
 - Tự cài đặt Multi-field Okapi BM25 Inverted Index (không dùng SQLite FTS5), `Float32Array` HNSW Vector Index, Hybrid RRF và Graph-Augmented Retrieval (Bidirectional PPR + K-Hop Structural Expansion).
 - Hỗ trợ Dual Embedding Providers (`local-onnx`, `hashed-ngram`, `openai`, `gemini`), lưu trữ `retrieval_indexes`, `retrieval_chunks`, `embedding_cache` trên `node:sqlite`, và Retrieval Lab trên Web Workbench.
 
-### Phase 3 — Incremental Indexing, Benchmark Suite & Thesis Evaluation (Đang triển khai)
+### Phase 3 — Incremental Indexing, Benchmark Suite & Thesis Evaluation (Hoàn tất)
 - Xây dựng **Incremental Indexing Engine** (`GitDiffDetector` + `hash-diff`, delta graph/SQLite patch, cập nhật gia tăng BM25 & tái sử dụng `embedding_cache`).
 - Triển khai `@codeatlas/benchmark` với giao thức đánh giá 2 trục: **Hiệu năng / Tốc độ gia tăng** (*Performance & Incremental Speedup*) và **Độ chính xác** (*Git Co-change* & *SWE-bench Lite Sample* với Recall@k, MRR, NDCG@10).
 - Bổ sung 5 REST API endpoints cho Incremental Re-index & Benchmark Suite, bảng `benchmark_runs` trên `node:sqlite`, xuất báo cáo `json` / `csv` / `markdown` / `latex` phục vụ luận văn.
+
+### Phase 4 — Architectural Abstraction, Module Analytics & Thesis Charts (Đang triển khai)
+- Bổ sung hệ kiểu trừu tượng hóa kiến trúc (`packages/core/src/types/abstraction.ts`), mở rộng `BenchmarkSuiteType` (`| 'abstraction'`) và `BenchmarkRunnerAdapter.generateCharts`.
+- Tự cài đặt gom cụm **Louvain Modularity $Q$** vs gom nhóm theo cây thư mục (`depth`), tính bộ độ đo **Robert C. Martin ($C_a, C_e, I, A, D$ & Martin Zones)**, **SCC Condensation Topological Layering**, **Dependency Structure Matrix (DSM)** và **PageRank Gini Coefficient**.
+- Bổ sung endpoint `GET /api/repos/:repoId/abstraction`, lệnh CLI `codeatlas abstract`, biểu đồ tương tác trên Web Workbench và sinh SVG headless (`GeneratedChartArtifact`) phục vụ báo cáo luận văn.
 
 ---
 
@@ -267,3 +272,56 @@ Hệ thống đánh giá trong `@codeatlas/benchmark` được thiết kế theo
 
 **Bảng SQLite `benchmark_runs` (`node:sqlite`):**
 - `run_id` (`TEXT PRIMARY KEY`), `repo_id` (`TEXT`), `repo_name` (`TEXT NOT NULL`), `suites_json` (`TEXT NOT NULL`), `provider_id` (`TEXT NOT NULL`), `scale_preset` (`TEXT NOT NULL`), `created_at` (`TEXT NOT NULL`), `total_duration_ms` (`REAL NOT NULL`), `avg_incremental_speedup` (`REAL`), `graph_aug_mrr` (`REAL`), `bm25_mrr` (`REAL`), `result_json` (`TEXT NOT NULL`).
+
+---
+
+## 9. Kiến trúc Phase 4: Trừu tượng hóa Kiến trúc, Phân tích Mô-đun & Biểu đồ Luận văn (v0.4.0)
+
+Phase 4 nâng cấp CodeAtlas từ đồ thị mức tệp/ký hiệu chi tiết lên **mô hình kiến trúc cấp mô-đun (Architectural Abstraction Graph)** giúp đánh giá chất lượng thiết kế hệ thống ở tầm vĩ mô và xuất biểu đồ định lượng trực tiếp cho luận văn.
+
+### 9.1 Hai Chiến lược Gom nhóm Mô-đun (`directory` vs `community` Louvain)
+
+- **Chế độ `directory`**: Gom các đỉnh thuộc $V_{\text{file}}$ (và symbol sở hữu tương ứng) theo tiền tố đường dẫn POSIX tại độ sâu `depth` (mặc định tính theo gói/thư mục con), bảo toàn cấu trúc phân cấp vật lý do lập trình viên tổ chức.
+- **Chế độ `community` (100% Custom Louvain Modularity $Q$)**: Tự cài đặt giải thuật tối ưu hóa **Louvain** đa pha (*local node moves* + *community graph aggregation*) với tham số phân giải `resolution` ($\gamma$) để phát hiện các mô-đun chức năng tự nhiên dựa trên mật độ liên kết thực tế:
+
+$$
+Q = \frac{1}{2m} \sum_{i, j} \left[ A_{ij} - \gamma \frac{k_i k_j}{2m} \right] \delta(c_i, c_j)
+$$
+
+trong đó $A_{ij}$ là trọng số cạnh giữa hai đỉnh, $k_i = \sum_j A_{ij}$, $m = \frac{1}{2} \sum_{i,j} A_{ij}$, và $\delta(c_i, c_j) = 1$ nếu $i, j$ thuộc cùng cộng đồng (`LouvainResult`, `LouvainCommunity`).
+
+### 9.2 Bộ Độ đo Kiến trúc Robert C. Martin & Phân vùng Thiết kế
+
+Mỗi siêu đỉnh `AbstractionModuleNode` được đánh giá đầy đủ các chỉ số ổn định và trừu tượng hóa:
+
+| Độ đo | Ký hiệu / Trường | Công thức | Ý nghĩa kiến trúc |
+| :--- | :--- | :--- | :--- |
+| **Afferent Coupling** | `afferentCoupling` ($C_a$) | Số lượng phụ thuộc từ mô-đun ngoài đi vào mô-đun | Mức độ trách nhiệm / bị phụ thuộc của mô-đun |
+| **Efferent Coupling** | `efferentCoupling` ($C_e$) | Số lượng phụ thuộc từ mô-đun đi ra các mô-đun ngoài | Mức độ nhạy cảm với thay đổi từ bên ngoài |
+| **Instability** | `instability` ($I$) | $I = \frac{C_e}{C_a + C_e}$ ($0$ nếu cô lập) | $I \to 0$: ổn định cao; $I \to 1$: dễ biến động |
+| **Abstractness** | `abstractness` ($A$) | $A = \frac{N_{\text{abstract}}}{N_{\text{sym}}}$ (`interface`, `type`, abstract) | Tỷ trọng hợp đồng trừu tượng trong mô-đun |
+| **Main Sequence Distance** | `distanceFromMainSequence` ($D$) | $D = |A + I - 1| \in [0, 1]$ | Độ lệch khỏi đường cân bằng lý tưởng $A + I = 1$ |
+
+**3 Phân vùng (`MartinZone`)**:
+- `main-sequence`: Mô-đun nằm gần đường $A + I = 1$, cân bằng giữa tính trừu tượng và mức độ ổn định.
+- `zone-of-pain`: Vùng $A$ thấp, $I$ thấp — mô-đun chứa mã cụ thể nhưng lại bị nhiều nơi phụ thuộc, rất cứng nhắc khi bảo trì.
+- `zone-of-uselessness`: Vùng $A$ cao, $I$ cao — mô-đun định nghĩa nhiều trừu tượng nhưng ít thành phần sử dụng.
+
+### 9.3 SCC Condensation, Phân tầng Tô-pô, DSM & Hệ số Gini
+
+1. **SCC Condensation & Topological Layering**:
+   - Dựng đồ thị siêu cạnh `AbstractionSuperEdge` giữa các mô-đun, chạy **Tarjan SCC** trên siêu đồ thị để co mỗi cụm phụ thuộc vòng mô-đun (`moduleCycleCount`) thành một đỉnh trong DAG rút gọn (*condensation DAG*).
+   - Gán `layer` theo thứ tự tô-pô từ tầng gốc (`layer = 0`) lên tầng cao hơn (`layerCount`); mọi siêu cạnh đi ngược tầng (`source.layer < target.layer` hoặc cùng chu trình tùy hướng phụ thuộc chuẩn hóa) được gắn cờ `isLayerViolation = true` (`layerViolationCount`), cạnh nằm trong SCC gắn `isCyclic = true`.
+2. **Dependency Structure Matrix (`DsmMatrix`)**:
+   - Sắp xếp hàng/cột mô-đun theo `layer` và nhãn (`moduleIds`, `labels`, `layers`) để trực quan hóa ma trận phụ thuộc `DsmCell`, giúp nhận diện tức thời các điểm vi phạm kiến trúc và cụm vòng tròn quanh đường chéo chính.
+3. **Phân bố PageRank Gini & Histograms**:
+   - Tính **Gini Coefficient** (`pageRankGini` $\in [0, 1]$) phản ánh mức độ tập trung trọng tâm kiến trúc (Pareto/hub concentration) của PageRank, cùng `instabilityHistogram` và `degreeHistogram` (`HistogramBin[]`).
+
+### 9.4 Hợp đồng API, CLI, Biểu đồ Tương tác & Headless SVG (`v0.4.0`)
+
+| Thành phần | Giao diện / Đường dẫn | Mô tả chức năng |
+| :--- | :--- | :--- |
+| **REST API #21** | `GET /api/repos/:repoId/abstraction` | Query `AbstractionQuery` (`mode`, `depth`, `resolution`) → trả về `AbstractionGraphResponse` |
+| **CLI Command** | `codeatlas abstract <target>` | Phân tích mô-đun `directory`/`community`, in tóm tắt Martin Zones, $Q$, layers, DSM & xuất JSON/SVG |
+| **Benchmark Suite** | `suites: ['abstraction']` | Đo `AbstractionBenchmarkSection` & `AbstractionScaleTierResult[]`, lưu `abstractionModularityQ` vào `benchmark_runs` |
+| **Charts (UI & Headless SVG)** | `BenchmarkRunnerAdapter.generateCharts` | Kết hợp biểu đồ tương tác trên Web Workbench với bộ xuất SVG vector không giao diện (`GeneratedChartArtifact`) cho báo cáo luận văn |

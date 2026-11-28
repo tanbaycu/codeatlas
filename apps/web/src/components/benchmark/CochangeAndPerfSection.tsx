@@ -5,6 +5,7 @@ import {
   type GitCochangeBenchmarkSection,
   type PerformanceBenchmarkSection,
 } from '../../types/codeatlas.js';
+import { GroupedMetricsBarChart, ScalingCurvesChart } from '../charts/index.js';
 
 interface CochangeAndPerfSectionProps {
   gitCochange?: GitCochangeBenchmarkSection;
@@ -177,6 +178,42 @@ export function CochangeAndPerfSection({
             </div>
           </div>
 
+          {/* Biểu đồ SVG phân vị độ trễ theo chế độ truy vấn */}
+          <div className="rounded-lg border border-[#1F2937] bg-[#161D27] p-4">
+            <GroupedMetricsBarChart
+              title="Phân vị Độ trễ Truy vấn theo Chế độ (p50 / p95 / p99)"
+              categories={RETRIEVAL_MODE_ORDER.map((m) => RETRIEVAL_MODE_META[m].shortTitle)}
+              unit=" ms"
+              height={220}
+              series={[
+                {
+                  key: 'p50',
+                  label: 'p50 (ms)',
+                  color: '#10B981',
+                  values: RETRIEVAL_MODE_ORDER.map(
+                    (m) => performance.queryLatencyByMode[m]?.p50Ms ?? 0,
+                  ),
+                },
+                {
+                  key: 'p95',
+                  label: 'p95 (ms)',
+                  color: '#F59E0B',
+                  values: RETRIEVAL_MODE_ORDER.map(
+                    (m) => performance.queryLatencyByMode[m]?.p95Ms ?? 0,
+                  ),
+                },
+                {
+                  key: 'p99',
+                  label: 'p99 (ms)',
+                  color: '#F43F5E',
+                  values: RETRIEVAL_MODE_ORDER.map(
+                    (m) => performance.queryLatencyByMode[m]?.p99Ms ?? 0,
+                  ),
+                },
+              ]}
+            />
+          </div>
+
           <div className="overflow-hidden rounded-lg border border-[#1F2937] bg-[#161D27]">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -230,8 +267,32 @@ export function CochangeAndPerfSection({
           </div>
 
           {performance.scalabilityTiers && performance.scalabilityTiers.length > 0 ? (
-            <div className="overflow-hidden rounded-lg border border-[#1F2937] bg-[#161D27]">
-              <div className="border-b border-[#1F2937] px-4 py-2.5 text-xs font-semibold text-[#E6EDF3]">
+            <div className="space-y-4">
+              <div className="rounded-lg border border-[#1F2937] bg-[#161D27] p-4">
+                <ScalingCurvesChart
+                  title="Đường cong Scalability: Full Index vs Incremental 1-File (ms)"
+                  xLabels={performance.scalabilityTiers.map((t) => `${t.tier} (${t.files}f)`)}
+                  unit=" ms"
+                  height={230}
+                  series={[
+                    {
+                      key: 'fullIndexMs',
+                      label: 'Full Index (ms)',
+                      color: '#F59E0B',
+                      values: performance.scalabilityTiers.map((t) => t.fullIndexMs),
+                    },
+                    {
+                      key: 'incremental1FileMs',
+                      label: 'Incremental 1-File (ms)',
+                      color: '#10B981',
+                      values: performance.scalabilityTiers.map((t) => t.incremental1FileMs),
+                    },
+                  ]}
+                />
+              </div>
+
+              <div className="overflow-hidden rounded-lg border border-[#1F2937] bg-[#161D27]">
+                <div className="border-b border-[#1F2937] px-4 py-2.5 text-xs font-semibold text-[#E6EDF3]">
                 Scalability Tiers (Full Index vs Incremental 1-File Update)
               </div>
               <div className="overflow-x-auto">
@@ -272,6 +333,7 @@ export function CochangeAndPerfSection({
                   </tbody>
                 </table>
               </div>
+            </div>
             </div>
           ) : null}
         </section>

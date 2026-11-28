@@ -1,5 +1,6 @@
 import type {
   AblationQueryResponse,
+  AbstractionGraphResult,
   BenchmarkSuiteResult,
   CyclesResponse,
   GraphNode,
@@ -321,6 +322,61 @@ export function formatBenchmarkSummaryOutput(result: BenchmarkSuiteResult): stri
     lines.push(
       `   Delta vs BM25: Recall@5 ${sw.deltaVsBm25.recallAt5Pct >= 0 ? '+' : ''}${sw.deltaVsBm25.recallAt5Pct.toFixed(1)}% | MRR ${sw.deltaVsBm25.mrrPct >= 0 ? '+' : ''}${sw.deltaVsBm25.mrrPct.toFixed(1)}%`,
     );
+  }
+
+  if (result.abstraction) {
+    const ab = result.abstraction;
+    const dir = ab.directorySummary;
+    const comm = ab.communitySummary;
+    lines.push('');
+    lines.push(`5) Architectural Abstraction (${ab.repoName})`);
+    lines.push(
+      `   Directory (d=${dir.depth}) : modules=${dir.moduleCount} | edges=${dir.superEdgeCount} | Q=${dir.modularityQ.toFixed(4)} | meanD=${dir.meanMainSequenceDistance.toFixed(4)} | layers=${dir.layerCount} | violations=${dir.layerViolationCount}`,
+    );
+    lines.push(
+      `   Community (Louvain)     : modules=${comm.moduleCount} | edges=${comm.superEdgeCount} | Q=${comm.modularityQ.toFixed(4)} | meanD=${comm.meanMainSequenceDistance.toFixed(4)} | layers=${comm.layerCount} | violations=${comm.layerViolationCount}`,
+    );
+    for (const tier of ab.scaleTiers) {
+      lines.push(
+        `   - tier ${tier.tier}: ${tier.files} files (${tier.symbols} sym) | dirQ=${tier.directoryModularityQ.toFixed(4)} | commQ=${tier.communityModularityQ.toFixed(4)} | comp=${(tier.compressionRatio * 100).toFixed(1)}% | louvain=${tier.louvainMs.toFixed(2)}ms`,
+      );
+    }
+  }
+
+  return lines.join('\n');
+}
+
+/** Định dạng bảng tóm tắt trừu tượng hóa kiến trúc cho lệnh `codeatlas abstract`. */
+export function formatAbstractionOutput(res: AbstractionGraphResult): string {
+  const { summary, modules, cycles } = res;
+  const lines: string[] = [
+    `=== CodeAtlas Architectural Abstraction (${summary.mode}) ===`,
+    `Repo        : ${res.repoId ?? '(local)'} | Mode: ${summary.mode} | Depth: ${summary.depth} | Resolution: ${summary.resolution.toFixed(2)}`,
+    `Compression : ${summary.baseNodeCount} nodes / ${summary.baseEdgeCount} edges -> ${summary.moduleCount} modules / ${summary.superEdgeCount} super-edges (${(summary.compressionRatio * 100).toFixed(1)}%)`,
+    `Quality     : Modularity Q=${summary.modularityQ.toFixed(4)} | PageRank Gini=${summary.pageRankGini.toFixed(4)} | Layers=${summary.layerCount} | Cycles=${summary.moduleCycleCount} | Violations=${summary.layerViolationCount}`,
+    `Martin Avg  : I=${summary.meanInstability.toFixed(3)} | A=${summary.meanAbstractness.toFixed(3)} | D=${summary.meanMainSequenceDistance.toFixed(3)} | Time=${summary.computeTimeMs.toFixed(2)} ms`,
+    `Martin Zones: main-sequence=${summary.zoneCounts.mainSequence} | zone-of-pain=${summary.zoneCounts.zoneOfPain} | zone-of-uselessness=${summary.zoneCounts.zoneOfUselessness}`,
+  ];
+
+  lines.push('');
+  lines.push(`Modules (${modules.length}, sorted by topological layer):`);
+  if (modules.length === 0) {
+    lines.push('  (Không có mô-đun nào)');
+  } else {
+    for (const mod of modules) {
+      const cycleTag = mod.inCycle ? ' [CYCLE]' : '';
+      lines.push(
+        `  L${mod.layer} ${mod.label.padEnd(28, ' ')} | files=${String(mod.fileCount).padStart(2, ' ')} | sym=${String(mod.symbolCount).padStart(3, ' ')} | Ca=${mod.afferentCoupling} Ce=${mod.efferentCoupling} | I=${mod.instability.toFixed(2)} A=${mod.abstractness.toFixed(2)} D=${mod.distanceFromMainSequence.toFixed(2)} | coh=${mod.cohesion.toFixed(2)} | ${mod.zone}${cycleTag}`,
+      );
+    }
+  }
+
+  if (cycles.length > 0) {
+    lines.push('');
+    lines.push(`Module SCC Cycles (${cycles.length}):`);
+    for (const c of cycles) {
+      lines.push(`  - ${c.id}: ${c.nodeIds.join(' <-> ')}`);
+    }
   }
 
   return lines.join('\n');

@@ -39,6 +39,23 @@ export {
 export { exportBenchmarkReport } from './reportExporter.js';
 
 export {
+  runAbstractionBenchmark,
+  type RunAbstractionBenchmarkParams,
+} from './abstractionBenchmark.js';
+
+export {
+  buildEmpiricalMarkdownReport,
+  formatMermaidAbstractionDiagram,
+  generateBenchmarkCharts,
+  renderAblationComparisonSvg,
+  renderDsmMatrixSvg,
+  renderIncrementalSpeedupSvg,
+  renderMainSequenceSvg,
+  renderScalingCurveSvg,
+  type EmpiricalMarkdownReportParams,
+} from './chartRenderer.js';
+
+export {
   CodeAtlasBenchmarkRunner,
   type CodeAtlasBenchmarkRunnerOptions,
 } from './runner.js';

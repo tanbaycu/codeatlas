@@ -1,11 +1,18 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
-import { CodeAtlasBenchmarkRunner } from '@codeatlas/benchmark';
+import {
+  buildEmpiricalMarkdownReport,
+  CodeAtlasBenchmarkRunner,
+  formatMermaidAbstractionDiagram,
+  generateBenchmarkCharts,
+  renderMainSequenceSvg,
+} from '@codeatlas/benchmark';
 import {
   analyzeImpact,
+  buildAbstractionGraph,
   CodeGraph,
   findCircularDependencies,
   GitHubSourceManager,
@@ -16,6 +23,7 @@ import {
   RetrievalService,
   SqliteGraphStore,
   startServer,
+  type AbstractionMode,
   type BenchmarkExportFormat,
   type BenchmarkScalePreset,
   type BenchmarkSuiteType,
@@ -28,6 +36,7 @@ import {
 } from '@codeatlas/core';
 import {
   formatAblationOutput,
+  formatAbstractionOutput,
   formatAnalyzeOutput,
   formatBenchmarkSummaryOutput,
   formatCyclesOutput,
@@ -37,9 +46,10 @@ import {
   formatRetrievalQueryOutput,
 } from './formatters.js';
 
-const CLI_VERSION = '0.3.0';
+const CLI_VERSION = '0.4.0';
 const VALID_DIRECTIONS = new Set<ImpactDirection>(['upstream', 'downstream', 'both']);
 const VALID_CYCLE_LEVELS = new Set(['file', 'symbol', 'all']);
+const VALID_ABSTRACTION_MODES = new Set<AbstractionMode>(['directory', 'community']);
 const VALID_RETRIEVAL_MODES = new Set<RetrievalMode>([
   'bm25',
   'vector',
@@ -57,6 +67,7 @@ const VALID_BENCHMARK_SUITES: readonly BenchmarkSuiteType[] = [
   'incremental',
   'git-cochange',
   'swebench-sample',
+  'abstraction',
 ];
 const VALID_BENCHMARK_PRESETS = new Set<BenchmarkScalePreset>(['quick', 'standard']);
 const VALID_BENCHMARK_FORMATS = new Set<BenchmarkExportFormat>([
@@ -65,6 +76,18 @@ const VALID_BENCHMARK_FORMATS = new Set<BenchmarkExportFormat>([
   'markdown',
   'latex',
 ]);
+
+/** Nạp Map `nodeId -> NodeMetrics` từ SQLite để tái sử dụng giữa impact, abstract và benchmark. */
+function loadNodeMetricsMap(
+  store: SqliteGraphStore,
+  repoId: string,
+): Map<string, NodeMetrics> {
+  const metricsById = new Map<string, NodeMetrics>();
+  for (const metric of store.loadNodeMetrics(repoId)) {
+    metricsById.set(metric.nodeId, metric);
+  }
+  return metricsById;
+}
 
 interface TargetIndexOptions {
   db?: string;
@@ -437,10 +460,7 @@ export function createCliProgram(): Command {
           if (!graph) {
             throw new Error(`Không thể tải đồ thị cho ${indexed.repo.repoId}.`);
           }
-          const metricsById = new Map<string, NodeMetrics>();
-          for (const metric of store.loadNodeMetrics(indexed.repo.repoId)) {
-            metricsById.set(metric.nodeId, metric);
-          }
+          const metricsById = loadNodeMetricsMap(store, indexed.repo.repoId);
 
           const targetNode = resolveNodeByQuery(graph, opts.node, metricsById);
           const result = analyzeImpact(graph, {
@@ -649,12 +669,106 @@ export function createCliProgram(): Command {
     );
 
   program
+    .command('abstract')
+    .description(
+      'Trừu tượng hóa kiến trúc cấp mô-đun (Directory / Louvain Community), chỉ số Martin I-A-D & sơ đồ SVG/Mermaid',
+    )
+    .argument('<target>', 'Đường dẫn thư mục cục bộ hoặc URL HTTPS GitHub')
+    .option('--mode <mode>', 'Chiến lược gom nhóm: directory | community', 'directory')
+    .option('--depth <n>', 'Độ sâu thư mục cho chế độ directory (1-6)', '2')
+    .option(
+      '--resolution <r>',
+      'Tham số phân giải gamma cho Louvain (0.1-5.0)',
+      '1.0',
+    )
+    .option('--json', 'Xuất AbstractionGraphResult dạng JSON')
+    .option('--mermaid', 'Xuất sơ đồ phân tầng Mermaid flowchart TB')
+    .option('--svg <file>', 'Xuất biểu đồ Robert C. Martin Main Sequence ra tệp SVG')
+    .option('--db <path>', 'Đường dẫn tệp SQLite')
+    .option('--name <name>', 'Tên hiển thị tùy chỉnh cho repository')
+    .option('--include-tests', 'Bao gồm tệp kiểm thử (mặc định bật)')
+    .option('--no-include-tests', 'Loại trừ các tệp kiểm thử khi quét')
+    .action(
+      async (
+        target: string,
+        opts: {
+          mode: string;
+          depth: string;
+          resolution: string;
+          json?: boolean;
+          mermaid?: boolean;
+          svg?: string;
+          db?: string;
+          name?: string;
+          includeTests?: boolean;
+        },
+      ) => {
+        const mode = opts.mode.trim() as AbstractionMode;
+        if (!VALID_ABSTRACTION_MODES.has(mode)) {
+          throw new Error(
+            `--mode không hợp lệ: ${opts.mode}. Dùng directory | community.`,
+          );
+        }
+
+        const depth = opts.depth.trim().length > 0 ? Number(opts.depth.trim()) : Number.NaN;
+        if (!Number.isInteger(depth) || depth < 1 || depth > 6) {
+          throw new Error(`--depth phải là số nguyên từ 1 đến 6 (nhận: ${opts.depth}).`);
+        }
+
+        const resolution =
+          opts.resolution.trim().length > 0 ? Number(opts.resolution.trim()) : Number.NaN;
+        if (!Number.isFinite(resolution) || resolution < 0.1 || resolution > 5.0) {
+          throw new Error(
+            `--resolution phải là số thực từ 0.1 đến 5.0 (nhận: ${opts.resolution}).`,
+          );
+        }
+
+        const { store, indexed } = await indexTarget(target, {
+          db: opts.db,
+          name: opts.name,
+          includeTests: opts.includeTests,
+        });
+        try {
+          const graph = store.loadGraph(indexed.repo.repoId);
+          if (!graph) {
+            throw new Error(`Không thể tải đồ thị cho ${indexed.repo.repoId}.`);
+          }
+          const metricsById = loadNodeMetricsMap(store, indexed.repo.repoId);
+          const abstraction = buildAbstractionGraph(graph, metricsById, {
+            repoId: indexed.repo.repoId,
+            mode,
+            depth,
+            resolution,
+          });
+
+          if (opts.svg) {
+            const svgPath = resolve(opts.svg);
+            mkdirSync(dirname(svgPath), { recursive: true });
+            writeFileSync(svgPath, renderMainSequenceSvg(abstraction), 'utf8');
+          }
+
+          if (opts.json) {
+            console.log(JSON.stringify(abstraction, null, 2));
+          } else if (opts.mermaid) {
+            console.log(formatMermaidAbstractionDiagram(abstraction));
+          } else {
+            console.log(formatAbstractionOutput(abstraction));
+          }
+        } finally {
+          store.close();
+        }
+      },
+    );
+
+  program
     .command('benchmark')
-    .description('Chạy bộ kiểm thử thực nghiệm Phase 3 (Performance, Incremental, Git Co-change, SWE-bench)')
+    .description(
+      'Chạy bộ kiểm thử thực nghiệm CodeAtlas (Performance, Incremental, Git Co-change, SWE-bench, Abstraction)',
+    )
     .argument('[target]', 'Thư mục repository cần đánh giá')
     .option(
       '--suite <list>',
-      'Danh sách suite (performance,incremental,git-cochange,swebench-sample hoặc all)',
+      'Danh sách suite (performance,incremental,git-cochange,swebench-sample,abstraction hoặc all)',
       'all',
     )
     .option(
@@ -673,6 +787,8 @@ export function createCliProgram(): Command {
       'markdown',
     )
     .option('--out <file>', 'Lưu báo cáo xuất ra tệp')
+    .option('--charts-dir <dir>', 'Thư mục xuất bộ biểu đồ SVG thực nghiệm')
+    .option('--report-out <file>', 'Xuất báo cáo thực nghiệm Markdown kèm Mermaid và ảnh SVG')
     .option('--db <path>', 'Đường dẫn tệp SQLite lưu lịch sử benchmark_runs')
     .option('--json', 'Xuất BenchmarkSuiteResult JSON ra stdout')
     .action(
@@ -688,6 +804,8 @@ export function createCliProgram(): Command {
           topK: string;
           format: string;
           out?: string;
+          chartsDir?: string;
+          reportOut?: string;
           db?: string;
           json?: boolean;
         },
@@ -759,6 +877,69 @@ export function createCliProgram(): Command {
               opts.format as BenchmarkExportFormat,
             );
             writeFileSync(outPath, exported.content, 'utf8');
+          }
+
+          if (opts.chartsDir || opts.reportOut) {
+            // Dựng đồ thị trừu tượng hóa trực tiếp trên repo đích để tạo đầy đủ cả hai góc nhìn Directory & Community SVG.
+            const fallbackSamplePolyglot = resolve('fixtures', 'sample-polyglot');
+            const repoRootForCharts = target
+              ? resolve(target)
+              : existsSync(fallbackSamplePolyglot)
+                ? fallbackSamplePolyglot
+                : process.cwd();
+
+            const pipeline = new IndexPipeline({ store });
+            const indexed = await pipeline.indexLocal({ path: repoRootForCharts });
+            const graph = store.loadGraph(indexed.repo.repoId);
+            if (!graph) {
+              throw new Error(
+                `Không thể nạp đồ thị từ SQLite để sinh biểu đồ cho ${indexed.repo.repoId}.`,
+              );
+            }
+            const metricsById = loadNodeMetricsMap(store, indexed.repo.repoId);
+            const abstractionDirectory = buildAbstractionGraph(graph, metricsById, {
+              repoId: indexed.repo.repoId,
+              mode: 'directory',
+              depth: 2,
+            });
+            const abstractionCommunity = buildAbstractionGraph(graph, metricsById, {
+              repoId: indexed.repo.repoId,
+              mode: 'community',
+              resolution: 1.0,
+            });
+
+            const charts = generateBenchmarkCharts(
+              result,
+              abstractionDirectory,
+              abstractionCommunity,
+            );
+
+            if (opts.chartsDir) {
+              const chartsDirPath = resolve(opts.chartsDir);
+              mkdirSync(chartsDirPath, { recursive: true });
+              for (const chart of charts) {
+                writeFileSync(join(chartsDirPath, chart.filename), chart.svg, 'utf8');
+              }
+            }
+
+            if (opts.reportOut) {
+              const reportPath = resolve(opts.reportOut);
+              mkdirSync(dirname(reportPath), { recursive: true });
+              const chartsRelDir = opts.chartsDir
+                ? relative(dirname(reportPath), resolve(opts.chartsDir)).replace(
+                    /\\/g,
+                    '/',
+                  ) || '.'
+                : './charts';
+              const empiricalReport = buildEmpiricalMarkdownReport({
+                result,
+                abstractionDirectory,
+                abstractionCommunity,
+                chartsRelDir,
+                generatedChartFilenames: charts.map((c) => c.filename),
+              });
+              writeFileSync(reportPath, empiricalReport, 'utf8');
+            }
           }
 
           if (opts.json) {

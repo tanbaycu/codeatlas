@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  Boxes,
   Filter,
   Layers,
   Loader2,
@@ -9,19 +10,28 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { ApiRequestError, getRepoCycles, getRepoGraph } from '../api/client.js';
+import {
+  ApiRequestError,
+  getRepoAbstraction,
+  getRepoCycles,
+  getRepoGraph,
+} from '../api/client.js';
 import { CyclesDrawer } from '../components/CyclesDrawer.js';
+import { ModuleInspectorDrawer } from '../components/ModuleInspectorDrawer.js';
 import { NodeInspectorDrawer } from '../components/NodeInspectorDrawer.js';
 import { SigmaGraphCanvas } from '../components/SigmaGraphCanvas.js';
 import {
+  buildAbstractionSigmaGraph,
   buildSigmaGraph,
   EDGE_KIND_COLORS,
   recomputeForceLayout,
 } from '../graph/buildSigmaGraph.js';
 import {
   ALL_EDGE_KINDS,
+  type AbstractionGraphResponse,
   type CyclesResponse,
   type EdgeKind,
+  type GraphExplorerLevel,
   type GraphOverlayMode,
   type GraphViewLevel,
   type GraphViewResponse,
@@ -36,13 +46,47 @@ interface GraphExplorerViewProps {
   onSimulateImpact: (nodeId: string) => void;
 }
 
+const EMPTY_ABSTRACTION: AbstractionGraphResponse = {
+  repoId: '',
+  mode: 'directory',
+  modules: [],
+  edges: [],
+  cycles: [],
+  dsm: { moduleIds: [], labels: [], layers: [], cells: [], maxWeight: 0 },
+  summary: {
+    mode: 'directory',
+    depth: 2,
+    resolution: 1,
+    baseNodeCount: 0,
+    baseEdgeCount: 0,
+    moduleCount: 0,
+    superEdgeCount: 0,
+    compressionRatio: 1,
+    modularityQ: 0,
+    layerCount: 0,
+    moduleCycleCount: 0,
+    layerViolationCount: 0,
+    meanInstability: 0,
+    meanAbstractness: 0,
+    meanMainSequenceDistance: 0,
+    pageRankGini: 0,
+    zoneCounts: { mainSequence: 0, zoneOfPain: 0, zoneOfUselessness: 0 },
+    instabilityHistogram: [],
+    degreeHistogram: [],
+    computeTimeMs: 0,
+  },
+  generatedAt: '',
+};
+
 export function GraphExplorerView({
   repoId,
   initialFocusNodeId,
   initialFocusClusterId,
   onSimulateImpact,
 }: GraphExplorerViewProps) {
-  const [level, setLevel] = useState<GraphViewLevel>('all');
+  const [level, setLevel] = useState<GraphExplorerLevel>('all');
+  const [abstractionDepth, setAbstractionDepth] = useState<number>(2);
+  const [louvainResolution, setLouvainResolution] = useState<number>(1.0);
   const [languageFilter, setLanguageFilter] = useState<LanguageFilter>('all');
   const [enabledEdgeKinds, setEnabledEdgeKinds] = useState<Set<EdgeKind>>(
     () => new Set(ALL_EDGE_KINDS),
@@ -51,6 +95,8 @@ export function GraphExplorerView({
   const [searchQuery, setSearchQuery] = useState('');
 
   const [graphResponse, setGraphResponse] = useState<GraphViewResponse | null>(null);
+  const [abstractionResponse, setAbstractionResponse] =
+    useState<AbstractionGraphResponse | null>(null);
   const [cyclesResponse, setCyclesResponse] = useState<CyclesResponse | null>(null);
   const [loadingGraph, setLoadingGraph] = useState(false);
   const [loadingCycles, setLoadingCycles] = useState(false);
@@ -59,6 +105,8 @@ export function GraphExplorerView({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
     initialFocusNodeId ?? null,
   );
+  const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+  const [pendingDrillDownFile, setPendingDrillDownFile] = useState<string | null>(null);
   const [cameraFocusNodeId, setCameraFocusNodeId] = useState<string | null>(
     initialFocusNodeId ?? null,
   );
@@ -67,8 +115,11 @@ export function GraphExplorerView({
   const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
   const [layoutVersion, setLayoutVersion] = useState(0);
 
+  const isAbstractionLevel = level === 'module' || level === 'community';
+
   // Khi đổi repo, xóa trạng thái focus cũ nếu không có điều hướng chủ đích
   useEffect(() => {
+    setSelectedModuleId(null);
     if (!initialFocusNodeId) {
       setSelectedNodeId(null);
       setCameraFocusNodeId(null);
@@ -81,6 +132,11 @@ export function GraphExplorerView({
   // Khi người dùng điều hướng từ Metrics table tới một node hoặc SCC cluster cụ thể
   useEffect(() => {
     if (initialFocusNodeId) {
+      if (isAbstractionLevel) {
+        setLevel('all');
+        setOverlayMode('language');
+      }
+      setSelectedModuleId(null);
       setSelectedNodeId(initialFocusNodeId);
       setCameraFocusNodeId(initialFocusNodeId);
     }
@@ -92,28 +148,69 @@ export function GraphExplorerView({
     setLoadingGraph(true);
     setErrorMsg(null);
 
-    getRepoGraph(repoId, { level, limit: 1500 })
-      .then((res) => {
-        if (!cancelled) {
-          setGraphResponse(res);
-        }
+    if (level === 'module' || level === 'community') {
+      getRepoAbstraction(repoId, {
+        mode: level === 'module' ? 'directory' : 'community',
+        depth: level === 'module' ? abstractionDepth : undefined,
+        resolution: level === 'community' ? louvainResolution : undefined,
       })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof ApiRequestError) {
-          setErrorMsg(`[${err.code}] ${err.message}`);
-        } else {
-          setErrorMsg(err instanceof Error ? err.message : 'Không tải được đồ thị.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingGraph(false);
-      });
+        .then((res) => {
+          if (!cancelled) {
+            setAbstractionResponse(res);
+          }
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          if (err instanceof ApiRequestError) {
+            setErrorMsg(`[${err.code}] ${err.message}`);
+          } else {
+            setErrorMsg(
+              err instanceof Error ? err.message : 'Không tải được Supergraph kiến trúc.',
+            );
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingGraph(false);
+        });
+    } else {
+      getRepoGraph(repoId, { level: level as GraphViewLevel, limit: 1500 })
+        .then((res) => {
+          if (!cancelled) {
+            setGraphResponse(res);
+          }
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          if (err instanceof ApiRequestError) {
+            setErrorMsg(`[${err.code}] ${err.message}`);
+          } else {
+            setErrorMsg(err instanceof Error ? err.message : 'Không tải được đồ thị.');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingGraph(false);
+        });
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [repoId, level]);
+  }, [repoId, level, abstractionDepth, louvainResolution]);
+
+  // Khi người dùng drill-down từ một tệp trong ModuleInspectorDrawer về File Graph
+  useEffect(() => {
+    if (!pendingDrillDownFile || isAbstractionLevel || loadingGraph || !graphResponse) return;
+    const matchedNode =
+      graphResponse.nodes.find(
+        (n) => n.kind === 'file' && n.filePath === pendingDrillDownFile,
+      ) ?? graphResponse.nodes.find((n) => n.id === `file:${pendingDrillDownFile}`);
+
+    if (matchedNode) {
+      setSelectedNodeId(matchedNode.id);
+      setCameraFocusNodeId(matchedNode.id);
+    }
+    setPendingDrillDownFile(null);
+  }, [pendingDrillDownFile, isAbstractionLevel, loadingGraph, graphResponse]);
 
   useEffect(() => {
     if (!repoId) return;
@@ -164,6 +261,13 @@ export function GraphExplorerView({
   }, [cyclesResponse]);
 
   const built = useMemo(() => {
+    if (isAbstractionLevel) {
+      return buildAbstractionSigmaGraph(
+        abstractionResponse ?? EMPTY_ABSTRACTION,
+        overlayMode,
+        95,
+      );
+    }
     return buildSigmaGraph({
       nodes: graphResponse?.nodes ?? [],
       edges: graphResponse?.edges ?? [],
@@ -172,7 +276,30 @@ export function GraphExplorerView({
       cycleEdgeIds: cycleSets.cycleEdgeIds,
       layoutIterations: 95,
     });
-  }, [graphResponse, overlayMode, cycleSets, layoutVersion]);
+  }, [isAbstractionLevel, abstractionResponse, graphResponse, overlayMode, cycleSets, layoutVersion]);
+
+  const selectedModule = useMemo(() => {
+    if (!isAbstractionLevel || !selectedModuleId || !abstractionResponse) return null;
+    return abstractionResponse.modules.find((m) => m.id === selectedModuleId) ?? null;
+  }, [isAbstractionLevel, selectedModuleId, abstractionResponse]);
+
+  const handleChangeLevel = (nextLevel: GraphExplorerLevel) => {
+    setLevel(nextLevel);
+    setActiveCluster(null);
+    const nextIsAbstraction = nextLevel === 'module' || nextLevel === 'community';
+    if (nextIsAbstraction) {
+      setSelectedNodeId(null);
+      setCyclesDrawerOpen(false);
+      if (overlayMode === 'language') {
+        setOverlayMode('layer');
+      }
+    } else {
+      setSelectedModuleId(null);
+      if (overlayMode === 'layer' || overlayMode === 'zone') {
+        setOverlayMode('language');
+      }
+    }
+  };
 
   const cycleCount = cyclesResponse?.totalCycles ?? 0;
 
@@ -196,8 +323,9 @@ export function GraphExplorerView({
   const handleSelectCycleCluster = (cluster: SccCluster) => {
     setOverlayMode('cycles');
     setSelectedNodeId(null);
+    setSelectedModuleId(null);
     const missingInCurrentGraph = cluster.nodeIds.some((id) => !built.graph.hasNode(id));
-    if (missingInCurrentGraph && level !== 'all') {
+    if (isAbstractionLevel || (missingInCurrentGraph && level !== 'all')) {
       setLevel('all');
     }
     setActiveCluster(cluster);
@@ -205,8 +333,24 @@ export function GraphExplorerView({
 
   const handleSelectNodeFromGraphOrDrawer = (nodeId: string) => {
     setActiveCluster(null);
+    if (isAbstractionLevel) {
+      setSelectedNodeId(null);
+      setSelectedModuleId(nodeId);
+      setCameraFocusNodeId(nodeId);
+      return;
+    }
+    setSelectedModuleId(null);
     setSelectedNodeId(nodeId);
     setCameraFocusNodeId(nodeId);
+  };
+
+  const handleDrillDownFileFromModule = (filePath: string) => {
+    setSelectedModuleId(null);
+    setPendingDrillDownFile(filePath);
+    if (overlayMode === 'layer' || overlayMode === 'zone') {
+      setOverlayMode('language');
+    }
+    setLevel('file');
   };
 
   const handleRecomputeLayout = () => {
@@ -233,7 +377,7 @@ export function GraphExplorerView({
             <button
               key={item.id}
               type="button"
-              onClick={() => setLevel(item.id)}
+              onClick={() => handleChangeLevel(item.id)}
               aria-pressed={level === item.id}
               className={`wb-interactive min-h-[36px] rounded px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${
                 level === item.id
@@ -245,6 +389,85 @@ export function GraphExplorerView({
             </button>
           ))}
         </div>
+
+        {/* Tầng Supergraph trừu tượng kiến trúc */}
+        <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-lg border border-[#1F2937] bg-[#0B0F14] p-1">
+          {(
+            [
+              { id: 'module', label: 'Module' },
+              { id: 'community', label: 'Community' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleChangeLevel(item.id)}
+              aria-pressed={level === item.id}
+              className={`wb-interactive inline-flex min-h-[36px] items-center justify-center gap-1 rounded px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${
+                level === item.id
+                  ? 'bg-[#22D3EE] text-[#0B0F14] font-semibold'
+                  : 'text-[#8B949E] hover:text-[#E6EDF3]'
+              }`}
+            >
+              <Boxes className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {level === 'module' ? (
+          <div className="mt-2 rounded-md border border-[#1F2937] bg-[#161D27] p-2">
+            <div className="flex items-center justify-between text-[11px] text-[#8B949E]">
+              <span>Độ sâu thư mục (Depth)</span>
+              <span className="font-mono text-[#22D3EE] tabular-nums">{abstractionDepth}</span>
+            </div>
+            <div className="mt-1.5 grid grid-cols-4 gap-1">
+              {[1, 2, 3, 4].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setAbstractionDepth(d)}
+                  aria-pressed={abstractionDepth === d}
+                  className={`wb-interactive min-h-[30px] rounded border font-mono text-[11px] tabular-nums ${
+                    abstractionDepth === d
+                      ? 'border-[#22D3EE]/60 bg-[#22D3EE]/15 text-[#22D3EE]'
+                      : 'border-[#1F2937] bg-[#0B0F14] text-[#8B949E] hover:text-[#E6EDF3]'
+                  }`}
+                >
+                  D{d}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {level === 'community' ? (
+          <div className="mt-2 rounded-md border border-[#1F2937] bg-[#161D27] p-2">
+            <div className="flex items-center justify-between text-[11px] text-[#8B949E]">
+              <span>Louvain Resolution (γ)</span>
+              <span className="font-mono text-[#22D3EE] tabular-nums">
+                {louvainResolution.toFixed(1)}
+              </span>
+            </div>
+            <div className="mt-1.5 grid grid-cols-4 gap-1">
+              {[0.7, 1.0, 1.3, 1.8].map((resVal) => (
+                <button
+                  key={resVal}
+                  type="button"
+                  onClick={() => setLouvainResolution(resVal)}
+                  aria-pressed={louvainResolution === resVal}
+                  className={`wb-interactive min-h-[30px] rounded border font-mono text-[11px] tabular-nums ${
+                    louvainResolution === resVal
+                      ? 'border-[#22D3EE]/60 bg-[#22D3EE]/15 text-[#22D3EE]'
+                      : 'border-[#1F2937] bg-[#0B0F14] text-[#8B949E] hover:text-[#E6EDF3]'
+                  }`}
+                >
+                  {resVal.toFixed(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {/* Instant Search */}
@@ -318,37 +541,54 @@ export function GraphExplorerView({
           {(
             [
               {
+                id: 'layer',
+                title: 'Phân tầng DAG (Layer)',
+                desc: 'Cyan nền L0 → Amber vi phạm tầng → Crimson top/cycle',
+                supergraphOnly: true,
+              },
+              {
+                id: 'zone',
+                title: 'Robert C. Martin Zone',
+                desc: 'Main Sequence (Xanh) · Pain (Đỏ) · Uselessness (Vàng)',
+                supergraphOnly: true,
+              },
+              {
                 id: 'language',
                 title: 'Ngôn ngữ / Loại node',
                 desc: 'TS Cyan · JS Gold · Python Emerald',
+                supergraphOnly: false,
               },
               {
                 id: 'pagerank',
                 title: 'PageRank Heatmap',
                 desc: 'Kích thước & màu theo độ trung tâm Weighted PageRank',
+                supergraphOnly: false,
               },
               {
                 id: 'cycles',
                 title: 'Tarjan SCC Cycles',
                 desc: 'Đánh dấu Crimson các cụm phụ thuộc vòng',
+                supergraphOnly: false,
               },
             ] as const
-          ).map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              onClick={() => setOverlayMode(mode.id)}
-              aria-pressed={overlayMode === mode.id}
-              className={`wb-interactive w-full rounded-lg border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${
-                overlayMode === mode.id
-                  ? 'border-[#22D3EE]/60 bg-[#22D3EE]/10'
-                  : 'border-[#1F2937] bg-[#161D27] hover:border-[#334155]'
-              }`}
-            >
-              <div className="text-xs font-medium text-[#E6EDF3]">{mode.title}</div>
-              <div className="mt-0.5 text-[11px] text-[#8B949E]">{mode.desc}</div>
-            </button>
-          ))}
+          )
+            .filter((mode) => !mode.supergraphOnly || isAbstractionLevel)
+            .map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => setOverlayMode(mode.id)}
+                aria-pressed={overlayMode === mode.id}
+                className={`wb-interactive w-full rounded-lg border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${
+                  overlayMode === mode.id
+                    ? 'border-[#22D3EE]/60 bg-[#22D3EE]/10'
+                    : 'border-[#1F2937] bg-[#161D27] hover:border-[#334155]'
+                }`}
+              >
+                <div className="text-xs font-medium text-[#E6EDF3]">{mode.title}</div>
+                <div className="mt-0.5 text-[11px] text-[#8B949E]">{mode.desc}</div>
+              </button>
+            ))}
         </div>
       </section>
 
@@ -458,17 +698,49 @@ export function GraphExplorerView({
           </button>
         </div>
 
-        {graphResponse?.truncated ? (
+        {!isAbstractionLevel && graphResponse?.truncated ? (
           <div className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-md border border-[#F59E0B]/40 bg-[#161D27]/95 px-3 py-1.5 text-[11px] text-[#FCD34D] shadow-lg backdrop-blur-sm tabular-nums">
             Đang hiển thị {graphResponse.nodes.length}/{graphResponse.totalNodesInRepo} nodes (giới
             hạn render để giữ WebGL mượt).
           </div>
         ) : null}
 
+        {isAbstractionLevel && abstractionResponse && !errorMsg && !loadingGraph ? (
+          <div className="pointer-events-none absolute left-1/2 top-3 z-20 hidden max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-md border border-[#22D3EE]/35 bg-[#11161D]/90 px-3 py-1.5 font-mono text-[11px] text-[#E6EDF3] shadow-lg backdrop-blur-sm tabular-nums md:flex">
+            <span className="whitespace-nowrap text-[#22D3EE]">
+              {abstractionResponse.summary.moduleCount} modules
+            </span>
+            <span className="text-[#6E7681]">·</span>
+            <span className="whitespace-nowrap">
+              nén {(abstractionResponse.summary.compressionRatio * 100).toFixed(1)}%
+            </span>
+            <span className="text-[#6E7681]">·</span>
+            <span className="whitespace-nowrap">
+              Q = {abstractionResponse.summary.modularityQ.toFixed(3)}
+            </span>
+            <span className="text-[#6E7681]">·</span>
+            <span className="whitespace-nowrap">
+              {abstractionResponse.summary.layerCount} tầng DAG
+            </span>
+            {abstractionResponse.summary.layerViolationCount > 0 ? (
+              <>
+                <span className="text-[#6E7681]">·</span>
+                <span className="whitespace-nowrap text-[#F59E0B]">
+                  {abstractionResponse.summary.layerViolationCount} vi phạm tầng
+                </span>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+
         {loadingGraph ? (
           <div className="flex h-full items-center justify-center gap-2.5 text-sm text-[#8B949E]">
             <Loader2 className="h-5 w-5 animate-spin text-[#22D3EE]" />
-            <span>Đang tải cấu trúc đồ thị từ SQLite...</span>
+            <span>
+              {isAbstractionLevel
+                ? 'Đang tổng hợp Supergraph kiến trúc & Louvain Modularity...'
+                : 'Đang tải cấu trúc đồ thị từ SQLite...'}
+            </span>
           </div>
         ) : errorMsg ? (
           <div className="flex h-full items-center justify-center p-6">
@@ -478,6 +750,15 @@ export function GraphExplorerView({
                 <span>Lỗi tải đồ thị</span>
               </div>
               <p className="mt-1.5">{errorMsg}</p>
+              {isAbstractionLevel ? (
+                <button
+                  type="button"
+                  onClick={() => handleChangeLevel('file')}
+                  className="wb-interactive mt-3 rounded border border-[#1F2937] bg-[#0B0F14] px-3 py-1.5 text-xs font-medium text-[#E6EDF3] hover:border-[#22D3EE]"
+                >
+                  Quay lại File Graph
+                </button>
+              ) : null}
             </div>
           </div>
         ) : (
@@ -486,7 +767,7 @@ export function GraphExplorerView({
             languageFilter={languageFilter}
             enabledEdgeKinds={enabledEdgeKinds}
             searchQuery={searchQuery}
-            selectedNodeId={selectedNodeId}
+            selectedNodeId={isAbstractionLevel ? selectedModuleId : selectedNodeId}
             focusNodeId={cameraFocusNodeId}
             focusNodeIds={activeCluster?.nodeIds ?? null}
             highlightedCycleNodeIds={highlightedCycleNodeIds}
@@ -494,6 +775,7 @@ export function GraphExplorerView({
             onSelectNode={handleSelectNodeFromGraphOrDrawer}
             onClearSelection={() => {
               setSelectedNodeId(null);
+              setSelectedModuleId(null);
               setActiveCluster(null);
             }}
             onRecomputeLayout={handleRecomputeLayout}
@@ -501,8 +783,20 @@ export function GraphExplorerView({
         )}
       </div>
 
-      {/* Node Inspector hoặc Tarjan Cycles Drawer */}
-      {selectedNodeId ? (
+      {/* Supernode Module Inspector, Node Inspector hoặc Tarjan Cycles Drawer */}
+      {isAbstractionLevel && selectedModule ? (
+        <ModuleInspectorDrawer
+          module={selectedModule}
+          allModules={abstractionResponse?.modules ?? []}
+          superEdges={abstractionResponse?.edges ?? []}
+          onClose={() => setSelectedModuleId(null)}
+          onSelectNeighborModule={(modId) => {
+            setSelectedModuleId(modId);
+            setCameraFocusNodeId(modId);
+          }}
+          onDrillDownFile={handleDrillDownFileFromModule}
+        />
+      ) : selectedNodeId ? (
         <NodeInspectorDrawer
           repoId={repoId}
           nodeId={selectedNodeId}

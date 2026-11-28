@@ -205,7 +205,7 @@ describe('benchmark runner, suites, and report exporters', () => {
   it('executes full CodeAtlasBenchmarkRunner suite and exports json/csv/markdown/latex', async () => {
     const runner = new CodeAtlasBenchmarkRunner({ fixturesDir: FIXTURES_DIR });
     const suiteResult = await runner.run({
-      suites: ['performance', 'incremental', 'git-cochange', 'swebench-sample'],
+      suites: ['performance', 'incremental', 'git-cochange', 'swebench-sample', 'abstraction'],
       provider: 'hashed-ngram',
       scalePreset: 'quick',
       maxCommits: 5,
@@ -217,6 +217,19 @@ describe('benchmark runner, suites, and report exporters', () => {
     expect(suiteResult.incremental).toBeDefined();
     expect(suiteResult.gitCochange).toBeDefined();
     expect(suiteResult.sweBench).toBeDefined();
+    expect(suiteResult.abstraction).toBeDefined();
+    expect(suiteResult.abstraction!.scaleTiers).toHaveLength(3);
+
+    const charts = runner.generateCharts(suiteResult);
+    expect(charts.map((c) => c.filename)).toEqual([
+      'ablation-comparison.svg',
+      'incremental-speedup.svg',
+      'scaling-throughput.svg',
+    ]);
+    for (const chart of charts) {
+      expect(chart.svg.startsWith('<svg ')).toBe(true);
+      expect(chart.svg).not.toContain('NaN');
+    }
 
     const jsonOut = exportBenchmarkReport(suiteResult, 'json');
     expect(jsonOut.extension).toBe('json');
@@ -226,10 +239,12 @@ describe('benchmark runner, suites, and report exporters', () => {
     expect(csvOut.extension).toBe('csv');
     expect(csvOut.content).toContain('section,group,metric,value,unit,notes');
     expect(csvOut.content).toContain('swebench-sample');
+    expect(csvOut.content).toContain('abstraction');
 
     const mdOut = exportBenchmarkReport(suiteResult, 'markdown');
     expect(mdOut.extension).toBe('md');
     expect(mdOut.content).toContain('| Mode | Recall@5 |');
+    expect(mdOut.content).toContain('## 5. Architectural Abstraction');
 
     const texOut = runner.formatExport(suiteResult, 'latex');
     expect(texOut.extension).toBe('tex');
@@ -238,5 +253,6 @@ describe('benchmark runner, suites, and report exporters', () => {
     expect(texOut.content).toContain('\\midrule');
     expect(texOut.content).toContain('\\bottomrule');
     expect(texOut.content).toContain('\\end{table}');
+    expect(texOut.content).toContain('tab:codeatlas_abstraction_summary');
   }, 240_000);
 });

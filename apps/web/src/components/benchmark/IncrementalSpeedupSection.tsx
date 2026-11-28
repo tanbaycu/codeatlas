@@ -1,5 +1,6 @@
 import { CheckCircle2, Gauge, ShieldAlert } from 'lucide-react';
 import type { IncrementalBenchmarkSection } from '../../types/codeatlas.js';
+import { GroupedMetricsBarChart, ScalingCurvesChart } from '../charts/index.js';
 
 interface IncrementalSpeedupSectionProps {
   section: IncrementalBenchmarkSection;
@@ -15,11 +16,6 @@ export function IncrementalSpeedupSection({ section }: IncrementalSpeedupSection
     section.trials.length > 0
       ? section.trials.reduce((acc, t) => acc + t.cacheHitRate, 0) / section.trials.length
       : 0;
-
-  const maxBarMs = Math.max(
-    0.01,
-    ...section.trials.flatMap((t) => [t.fullIndexMs, t.incrementalIndexMs]),
-  );
 
   return (
     <section className="space-y-4 rounded-xl border border-[#1F2937] bg-[#11161D] p-5">
@@ -82,65 +78,47 @@ export function IncrementalSpeedupSection({ section }: IncrementalSpeedupSection
         </div>
       </div>
 
-      {/* Grouped Bar Chart + Table */}
+      {/* Grouped Bar Chart SVG + Table */}
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="space-y-3 rounded-lg border border-[#1F2937] bg-[#161D27] p-4 lg:col-span-5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold uppercase tracking-wider text-[#8B949E]">
-              Full ms vs Incremental ms
-            </span>
-            <div className="flex items-center gap-3 text-[10px] text-[#8B949E]">
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#F59E0B]" /> Full
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Incremental
-              </span>
-            </div>
-          </div>
+        <div className="space-y-4 rounded-lg border border-[#1F2937] bg-[#161D27] p-4 lg:col-span-5">
+          <GroupedMetricsBarChart
+            title="Full Re-index vs Incremental Delta (ms)"
+            categories={section.trials.map((t) => t.label)}
+            unit=" ms"
+            height={220}
+            series={[
+              {
+                key: 'full',
+                label: 'Full (ms)',
+                color: '#F59E0B',
+                values: section.trials.map((t) => t.fullIndexMs),
+              },
+              {
+                key: 'inc',
+                label: 'Incremental (ms)',
+                color: '#10B981',
+                values: section.trials.map((t) => t.incrementalIndexMs),
+              },
+            ]}
+          />
 
-          <div className="space-y-3">
-            {section.trials.map((trial) => {
-              const fullPct = (trial.fullIndexMs / maxBarMs) * 100;
-              const incPct = (trial.incrementalIndexMs / maxBarMs) * 100;
-              return (
-                <div key={trial.label} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono text-[#E6EDF3]">{trial.label}</span>
-                    <span className="font-mono font-semibold text-[#22D3EE] tabular-nums">
-                      {trial.speedup.toFixed(2)}x
-                    </span>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="w-14 font-mono text-[10px] text-[#8B949E]">Full</span>
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#0B0F14]">
-                        <div
-                          className="h-full rounded-full bg-[#F59E0B]"
-                          style={{ width: `${Math.max(fullPct, 3)}%` }}
-                        />
-                      </div>
-                      <span className="w-16 text-right font-mono text-[10px] text-[#E6EDF3] tabular-nums">
-                        {trial.fullIndexMs.toFixed(1)} ms
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-14 font-mono text-[10px] text-[#8B949E]">Delta</span>
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#0B0F14]">
-                        <div
-                          className="h-full rounded-full bg-[#10B981]"
-                          style={{ width: `${Math.max(incPct, 3)}%` }}
-                        />
-                      </div>
-                      <span className="w-16 text-right font-mono text-[10px] text-[#6EE7B7] tabular-nums">
-                        {trial.incrementalIndexMs.toFixed(1)} ms
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {section.trials.length >= 2 ? (
+            <ScalingCurvesChart
+              title="Đường cong Speedup theo tỷ lệ thay đổi"
+              xLabels={section.trials.map((t) => `${(t.mutationRatio * 100).toFixed(0)}%`)}
+              unit="x"
+              height={180}
+              series={[
+                {
+                  key: 'speedup',
+                  label: 'Speedup',
+                  color: '#22D3EE',
+                  values: section.trials.map((t) => t.speedup),
+                  formatter: (v) => `${v.toFixed(2)}x`,
+                },
+              ]}
+            />
+          ) : null}
         </div>
 
         <div className="overflow-hidden rounded-lg border border-[#1F2937] bg-[#161D27] lg:col-span-7">

@@ -1,13 +1,16 @@
 import { MultiDirectedGraph } from 'graphology';
 import { circular } from 'graphology-layout';
 import forceAtlas2 from 'graphology-layout-forceatlas2';
+import { computeLayerColor, getMartinZoneMeta } from '../components/charts/chartMath.js';
 import type {
+  AbstractionGraphResult,
   EdgeKind,
   GraphEdge,
   GraphOverlayMode,
   GraphViewNode,
   ImpactResult,
   LanguageFilter,
+  MartinZone,
   NodeKind,
   RetrievalHighlightState,
   SupportedLanguage,
@@ -62,6 +65,11 @@ export interface SigmaNodeAttributes {
   outDegree: number;
   inCycle: boolean;
   sccId?: string;
+  layer?: number;
+  martinZone?: MartinZone;
+  isSupernode?: boolean;
+  fileCount?: number;
+  symbolCount?: number;
   impactHop?: number;
   impactScore?: number;
   isImpactTarget?: boolean;
@@ -77,6 +85,8 @@ export interface SigmaEdgeAttributes {
   weight: number;
   head: 'arrow';
   inCycleEdge: boolean;
+  edgeCount?: number;
+  isLayerViolation?: boolean;
   impactHighlighted: boolean;
   retrievalHighlighted: boolean;
 }
@@ -416,6 +426,146 @@ export function buildSigmaGraph(input: BuildSigmaGraphInput): BuildSigmaGraphOut
 }
 
 /**
+ * Chuyển đổi Supergraph trừu tượng kiến trúc (Directory Modules / Louvain Communities)
+ * thành đối tượng Graphology để render trên Sigma WebGL2 mà không kéo phụ thuộc DOM.
+ */
+export function buildAbstractionSigmaGraph(
+  abstraction: AbstractionGraphResult,
+  overlayMode: GraphOverlayMode = 'layer',
+  layoutIterations = 90,
+): BuildSigmaGraphOutput {
+  const graph: CodeAtlasSigmaGraph = new MultiDirectedGraph<
+    SigmaNodeAttributes,
+    SigmaEdgeAttributes
+  >();
+
+  if (abstraction.modules.length === 0) {
+    return {
+      graph,
+      stats: {
+        nodeCount: 0,
+        edgeCount: 0,
+        maxPageRank: 0,
+        minPageRank: 0,
+      },
+    };
+  }
+
+  let maxPR = 0;
+  let minPR = Number.POSITIVE_INFINITY;
+  let maxLayer = 0;
+  let maxFileCount = 1;
+
+  for (const mod of abstraction.modules) {
+    if (mod.pageRankSum > maxPR) maxPR = mod.pageRankSum;
+    if (mod.pageRankSum < minPR) minPR = mod.pageRankSum;
+    if (mod.layer > maxLayer) maxLayer = mod.layer;
+    if (mod.fileCount > maxFileCount) maxFileCount = mod.fileCount;
+  }
+  if (!Number.isFinite(minPR)) minPR = 0;
+  const prRange = maxPR - minPR;
+
+  for (const mod of abstraction.modules) {
+    const normalizedPR =
+      prRange > 1e-9 ? (mod.pageRankSum - minPR) / prRange : maxPR > 0 ? 0.5 : 0;
+
+    let color: string;
+    let zIndex = 2;
+    if (overlayMode === 'layer') {
+      color = computeLayerColor(mod.layer, maxLayer);
+      zIndex = 2 + Math.min(6, mod.layer);
+    } else if (overlayMode === 'zone') {
+      color = getMartinZoneMeta(mod.zone).color;
+      zIndex = mod.zone === 'main-sequence' ? 2 : 6;
+    } else if (overlayMode === 'pagerank') {
+      color = getPageRankHeatmapColor(normalizedPR);
+      zIndex = normalizedPR >= 0.72 ? 6 : 2;
+    } else if (overlayMode === 'cycles') {
+      color = mod.inCycle ? WORKBENCH_COLORS.cycleCrimson : WORKBENCH_COLORS.mutedNode;
+      zIndex = mod.inCycle ? 8 : 0;
+    } else {
+      color = getLanguageColor(mod.dominantLanguage, 'file');
+      zIndex = 3;
+    }
+
+    const sizeRatio = Math.sqrt(Math.max(1, mod.fileCount) / maxFileCount);
+    // Khi Sigma render ở chế độ screen-pixel (itemSizesReference: 'screen'), giữ bán kính 10..18px
+    // để Supernode vuông/kim cương rõ nét mà không đè chéo nhau ở đồ thị ít module.
+    const size = Math.max(10, Math.min(18, 10 + sizeRatio * 5.5 + normalizedPR * 2.5));
+    const displayName =
+      mod.label.length > 34 ? `${mod.label.slice(0, 32)}…` : mod.label;
+
+    graph.addNode(mod.id, {
+      x: (hashDeterministic(mod.id) - 0.5) * 100,
+      y: (hashDeterministic(`${mod.mode}#${mod.id}`) - 0.5) * 100,
+      size,
+      color,
+      label: `${displayName} (${mod.fileCount})`,
+      shape: mod.mode === 'community' ? 'diamond' : 'square',
+      nodeKind: 'file',
+      language: mod.dominantLanguage,
+      filePath: mod.filePaths[0] ?? mod.label,
+      qualifiedName: `${mod.label} · L${mod.layer} · ${mod.fileCount} files`,
+      pageRank: mod.pageRankSum,
+      inDegree: mod.afferentCoupling,
+      outDegree: mod.efferentCoupling,
+      inCycle: mod.inCycle,
+      sccId: mod.sccId,
+      layer: mod.layer,
+      martinZone: mod.zone,
+      isSupernode: true,
+      fileCount: mod.fileCount,
+      symbolCount: mod.symbolCount,
+      zIndex,
+    });
+  }
+
+  for (const edge of abstraction.edges) {
+    if (!graph.hasNode(edge.source) || !graph.hasNode(edge.target)) continue;
+    if (graph.hasEdge(edge.id)) continue;
+
+    let color: string;
+    if (edge.isCyclic) {
+      color = WORKBENCH_COLORS.cycleCrimson;
+    } else if (edge.isLayerViolation) {
+      color = WORKBENCH_COLORS.hubAmber;
+    } else if (overlayMode === 'cycles') {
+      color = WORKBENCH_COLORS.dimmedEdge;
+    } else {
+      color = EDGE_KIND_COLORS[edge.dominantKind] ?? WORKBENCH_COLORS.skyAccent;
+    }
+
+    const size = Math.max(1.4, Math.min(5.0, 1.1 + Math.log2(edge.edgeCount + 1) * 1.15));
+
+    graph.addEdgeWithKey(edge.id, edge.source, edge.target, {
+      size,
+      color,
+      label: `${edge.dominantKind} (${edge.edgeCount})`,
+      edgeKind: edge.dominantKind,
+      weight: edge.weight,
+      head: 'arrow',
+      inCycleEdge: edge.isCyclic,
+      edgeCount: edge.edgeCount,
+      isLayerViolation: edge.isLayerViolation,
+      impactHighlighted: false,
+      retrievalHighlighted: false,
+    });
+  }
+
+  applyInitialAndForceLayout(graph, layoutIterations);
+
+  return {
+    graph,
+    stats: {
+      nodeCount: graph.order,
+      edgeCount: graph.size,
+      maxPageRank: maxPR,
+      minPageRank: minPR,
+    },
+  };
+}
+
+/**
  * Đặt bố cục vòng tròn tất định rồi chạy ForceAtlas2 với kiểm tra an toàn tọa độ NaN.
  */
 export function applyInitialAndForceLayout(
@@ -432,7 +582,7 @@ export function applyInitialAndForceLayout(
     return;
   }
 
-  const scale = Math.max(30, Math.sqrt(graph.order) * 20);
+  const scale = Math.max(120, Math.sqrt(graph.order) * 38);
   circular.assign(graph, { scale });
 
   // Nhiễu nhỏ tất định giúp ForceAtlas2 phá vỡ đối xứng hoàn hảo ở các thành phần rời rạc
@@ -462,14 +612,19 @@ export function recomputeForceLayout(
     fallbackCoords.set(id, { x: attrs.x, y: attrs.y });
   });
 
+  const isSmallGraph = graph.order <= 25;
   const inferred = forceAtlas2.inferSettings(graph);
   forceAtlas2.assign(graph, {
     iterations,
     settings: {
       ...inferred,
       barnesHutOptimize: graph.order > 120,
-      gravity: Math.max(0.8, inferred.gravity ?? 1),
-      scalingRatio: Math.max(2.5, inferred.scalingRatio ?? 2.5),
+      gravity: isSmallGraph
+        ? Math.max(0.12, Math.min(0.25, inferred.gravity ?? 0.15))
+        : Math.max(0.8, inferred.gravity ?? 1),
+      scalingRatio: isSmallGraph
+        ? Math.max(45, inferred.scalingRatio ?? 45)
+        : Math.max(2.5, inferred.scalingRatio ?? 2.5),
       adjustSizes: true,
       edgeWeightInfluence: 0.7,
     },

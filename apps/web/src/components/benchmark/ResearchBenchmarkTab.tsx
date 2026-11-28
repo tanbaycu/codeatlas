@@ -26,6 +26,7 @@ import {
   type EmbeddingProviderId,
 } from '../../types/codeatlas.js';
 import { AblationEvalSection } from './AblationEvalSection.js';
+import { AbstractionBenchmarkSection } from './AbstractionBenchmarkSection.js';
 import { CochangeAndPerfSection } from './CochangeAndPerfSection.js';
 import { IncrementalSpeedupSection } from './IncrementalSpeedupSection.js';
 
@@ -207,7 +208,7 @@ export function ResearchBenchmarkTab({ repoId, repoName }: ResearchBenchmarkTabP
         </div>
 
         {/* Suite Checkboxes */}
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {ALL_BENCHMARK_SUITES.map((suite) => {
             const checked = selectedSuites.has(suite);
             const meta = BENCHMARK_SUITE_META[suite];
@@ -301,8 +302,11 @@ export function ResearchBenchmarkTab({ repoId, repoName }: ResearchBenchmarkTabP
               ) : (
                 runs.map((item) => (
                   <option key={item.runId} value={item.runId}>
-                    {item.repoName} · {item.providerId} · {item.scalePreset} ·{' '}
-                    {item.totalDurationMs.toFixed(0)} ms
+                    {item.repoName} · {item.providerId} · {item.scalePreset}
+                    {typeof item.abstractionModularityQ === 'number'
+                      ? ` · Q=${item.abstractionModularityQ.toFixed(2)}`
+                      : ''}{' '}
+                    · {item.totalDurationMs.toFixed(0)} ms
                   </option>
                 ))
               )}
@@ -408,6 +412,10 @@ export function ResearchBenchmarkTab({ repoId, repoName }: ResearchBenchmarkTabP
               subtitle={`${activeRun.gitCochange.commitsEvaluated} commits evaluated (${activeRun.gitCochange.source})`}
               ablationByMode={activeRun.gitCochange.retrievalAblation}
             />
+          ) : null}
+
+          {activeRun.abstraction ? (
+            <AbstractionBenchmarkSection section={activeRun.abstraction} />
           ) : null}
 
           {activeRun.incremental ? (

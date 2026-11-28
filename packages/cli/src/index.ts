@@ -7,6 +7,7 @@ import { createCliProgram } from './program.js';
 export { createCliProgram, locateWebDistDir, resolveNodeByQuery } from './program.js';
 export {
   formatAblationOutput,
+  formatAbstractionOutput,
   formatAnalyzeOutput,
   formatBenchmarkSummaryOutput,
   formatCyclesOutput,

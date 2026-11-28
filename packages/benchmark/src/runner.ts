@@ -4,15 +4,19 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import type {
+  AbstractionGraphResult,
   BenchmarkExportFormat,
   BenchmarkRunnerAdapter,
   BenchmarkScalePreset,
   BenchmarkSuiteResult,
   BenchmarkSuiteType,
   EmbeddingProviderId,
+  GeneratedChartArtifact,
   RunBenchmarkRequest,
   SqliteGraphStore,
 } from '@codeatlas/core';
+import { runAbstractionBenchmark } from './abstractionBenchmark.js';
+import { generateBenchmarkCharts } from './chartRenderer.js';
 import { runGitCochangeBenchmark } from './gitCochangeBenchmark.js';
 import { roundMetric } from './metrics.js';
 import {
@@ -27,6 +31,7 @@ const ALL_SUITES: readonly BenchmarkSuiteType[] = [
   'incremental',
   'git-cochange',
   'swebench-sample',
+  'abstraction',
 ];
 
 const VALID_SUITE_SET = new Set<string>(ALL_SUITES);
@@ -148,6 +153,12 @@ export class CodeAtlasBenchmarkRunner implements BenchmarkRunnerAdapter {
           apiBaseUrl: request.apiBaseUrl,
           topK,
         });
+      } else if (suite === 'abstraction') {
+        result.abstraction = await runAbstractionBenchmark({
+          repoRoot: target.repoRoot,
+          repoName: target.repoName,
+          scalePreset,
+        });
       }
     }
 
@@ -160,6 +171,13 @@ export class CodeAtlasBenchmarkRunner implements BenchmarkRunnerAdapter {
     format: BenchmarkExportFormat,
   ): { content: string; contentType: string; extension: string } {
     return exportBenchmarkReport(result, format);
+  }
+
+  public generateCharts(
+    result: BenchmarkSuiteResult,
+    abstraction?: AbstractionGraphResult,
+  ): GeneratedChartArtifact[] {
+    return generateBenchmarkCharts(result, abstraction);
   }
 
   private normalizeSuites(rawSuites: BenchmarkSuiteType[] | undefined): BenchmarkSuiteType[] {

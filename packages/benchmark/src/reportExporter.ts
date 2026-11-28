@@ -124,6 +124,34 @@ function formatCsv(result: BenchmarkSuiteResult): string {
     pushAblationCsvRows(rows, 'swebench-sample', sb.ablationByMode);
   }
 
+  if (result.abstraction) {
+    const abs = result.abstraction;
+    for (const [label, sum] of [
+      ['directory', abs.directorySummary],
+      ['community', abs.communitySummary],
+    ] as const) {
+      rows.push(
+        ['abstraction', label, 'moduleCount', String(sum.moduleCount), 'modules', abs.repoName],
+        ['abstraction', label, 'superEdgeCount', String(sum.superEdgeCount), 'edges', ''],
+        ['abstraction', label, 'compressionRatio', String(sum.compressionRatio), 'ratio', ''],
+        ['abstraction', label, 'modularityQ', String(sum.modularityQ), 'score', ''],
+        ['abstraction', label, 'layerCount', String(sum.layerCount), 'layers', ''],
+        ['abstraction', label, 'moduleCycleCount', String(sum.moduleCycleCount), 'cycles', ''],
+        ['abstraction', label, 'layerViolationCount', String(sum.layerViolationCount), 'violations', ''],
+        ['abstraction', label, 'meanMainSequenceDistance', String(sum.meanMainSequenceDistance), 'distance', ''],
+        ['abstraction', label, 'pageRankGini', String(sum.pageRankGini), 'gini', ''],
+      );
+    }
+    for (const tier of abs.scaleTiers) {
+      rows.push(
+        ['abstraction', `tier:${tier.tier}`, 'directoryModularityQ', String(tier.directoryModularityQ), 'score', `mods=${tier.directoryModuleCount}`],
+        ['abstraction', `tier:${tier.tier}`, 'communityModularityQ', String(tier.communityModularityQ), 'score', `comm=${tier.communityCount}`],
+        ['abstraction', `tier:${tier.tier}`, 'compressionRatio', String(tier.compressionRatio), 'ratio', `layers=${tier.layerCount}`],
+        ['abstraction', `tier:${tier.tier}`, 'buildMs', String(tier.buildMs), 'ms', `louvainMs=${tier.louvainMs}`],
+      );
+    }
+  }
+
   return rows.map((row) => row.map(escapeCsvCell).join(',')).join('\n');
 }
 
@@ -248,6 +276,35 @@ function formatMarkdown(result: BenchmarkSuiteResult): string {
     lines.push(``);
   }
 
+  if (result.abstraction) {
+    const abs = result.abstraction;
+    const d = abs.directorySummary;
+    const c = abs.communitySummary;
+    lines.push(
+      `## 5. Architectural Abstraction & Louvain Modularity (${abs.repoName})`,
+      ``,
+      `| Mode | Modules | Super-Edges | Compression | Modularity Q | Layers | Cycles | Violations | Mean D | Gini |`,
+      `| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`,
+      `| Directory (depth=${d.depth}) | ${d.moduleCount} | ${d.superEdgeCount} | ${formatPct(d.compressionRatio)} | ${d.modularityQ.toFixed(4)} | ${d.layerCount} | ${d.moduleCycleCount} | ${d.layerViolationCount} | ${d.meanMainSequenceDistance.toFixed(4)} | ${d.pageRankGini.toFixed(4)} |`,
+      `| Community (Louvain γ=${c.resolution.toFixed(1)}) | ${c.moduleCount} | ${c.superEdgeCount} | ${formatPct(c.compressionRatio)} | ${c.modularityQ.toFixed(4)} | ${c.layerCount} | ${c.moduleCycleCount} | ${c.layerViolationCount} | ${c.meanMainSequenceDistance.toFixed(4)} | ${c.pageRankGini.toFixed(4)} |`,
+      ``,
+    );
+    if (abs.scaleTiers.length > 0) {
+      lines.push(
+        `### Abstraction Scalability Tiers`,
+        ``,
+        `| Tier | Files | Symbols | Dir Mod | Comm | Dir Q | Comm Q | Compression | Mean D | Layers | Violations | Build (ms) | Louvain (ms) |`,
+        `| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`,
+      );
+      for (const t of abs.scaleTiers) {
+        lines.push(
+          `| ${t.tier} | ${t.files} | ${t.symbols} | ${t.directoryModuleCount} | ${t.communityCount} | ${t.directoryModularityQ.toFixed(4)} | ${t.communityModularityQ.toFixed(4)} | ${formatPct(t.compressionRatio)} | ${t.meanMainSequenceDistance.toFixed(4)} | ${t.layerCount} | ${t.layerViolationCount} | ${t.buildMs.toFixed(2)} | ${t.louvainMs.toFixed(2)} |`,
+        );
+      }
+      lines.push(``);
+    }
+  }
+
   return lines.join('\n');
 }
 
@@ -366,6 +423,52 @@ function formatLatex(result: BenchmarkSuiteResult): string {
       `\\end{table}`,
       ``,
     );
+  }
+
+  if (result.abstraction) {
+    const abs = result.abstraction;
+    const d = abs.directorySummary;
+    const c = abs.communitySummary;
+    blocks.push(
+      `\\begin{table}[htbp]`,
+      `  \\centering`,
+      `  \\caption{${escapeLatexText(`Architectural Abstraction Metrics on ${abs.repoName}`)}}`,
+      `  \\label{tab:codeatlas_abstraction_summary}`,
+      `  \\begin{tabular}{lccccccccc}`,
+      `    \\toprule`,
+      `    Mode & $|V_{\\text{mod}}|$ & $|E_{\\text{mod}}|$ & Comp. & $Q$ & Layers & Cycles & Viol. & $\\bar{D}$ & Gini \\\\`,
+      `    \\midrule`,
+      `    ${escapeLatexText(`Directory (depth=${d.depth})`)} & ${d.moduleCount} & ${d.superEdgeCount} & ${(d.compressionRatio * 100).toFixed(1)}\\% & ${d.modularityQ.toFixed(4)} & ${d.layerCount} & ${d.moduleCycleCount} & ${d.layerViolationCount} & ${d.meanMainSequenceDistance.toFixed(4)} & ${d.pageRankGini.toFixed(4)} \\\\`,
+      `    ${escapeLatexText(`Community (Louvain)`)} & ${c.moduleCount} & ${c.superEdgeCount} & ${(c.compressionRatio * 100).toFixed(1)}\\% & ${c.modularityQ.toFixed(4)} & ${c.layerCount} & ${c.moduleCycleCount} & ${c.layerViolationCount} & ${c.meanMainSequenceDistance.toFixed(4)} & ${c.pageRankGini.toFixed(4)} \\\\`,
+      `    \\bottomrule`,
+      `  \\end{tabular}`,
+      `\\end{table}`,
+      ``,
+    );
+
+    if (abs.scaleTiers.length > 0) {
+      blocks.push(
+        `\\begin{table}[htbp]`,
+        `  \\centering`,
+        `  \\caption{${escapeLatexText(`Architectural Abstraction Scalability Tiers (${abs.repoName})`)}}`,
+        `  \\label{tab:codeatlas_abstraction_tiers}`,
+        `  \\begin{tabular}{lccccccccc}`,
+        `    \\toprule`,
+        `    Tier & Files & Dir Mod & Comm & Dir $Q$ & Comm $Q$ & Comp. & $\\bar{D}$ & Build (ms) & Louvain (ms) \\\\`,
+        `    \\midrule`,
+      );
+      for (const t of abs.scaleTiers) {
+        blocks.push(
+          `    ${escapeLatexText(t.tier)} & ${t.files} & ${t.directoryModuleCount} & ${t.communityCount} & ${t.directoryModularityQ.toFixed(4)} & ${t.communityModularityQ.toFixed(4)} & ${(t.compressionRatio * 100).toFixed(1)}\\% & ${t.meanMainSequenceDistance.toFixed(4)} & ${t.buildMs.toFixed(2)} & ${t.louvainMs.toFixed(2)} \\\\`,
+        );
+      }
+      blocks.push(
+        `    \\bottomrule`,
+        `  \\end{tabular}`,
+        `\\end{table}`,
+        ``,
+      );
+    }
   }
 
   return blocks.join('\n');

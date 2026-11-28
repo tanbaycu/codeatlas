@@ -17,3 +17,9 @@ export {
   computeRepoMetricsSummary,
   type RepoMetricsSummaryParams,
 } from './metrics.js';
+export {
+  computePartitionModularity,
+  detectLouvainCommunities,
+  type LouvainOptions,
+} from './louvain.js';
+export { buildAbstractionGraph } from './abstraction.js';

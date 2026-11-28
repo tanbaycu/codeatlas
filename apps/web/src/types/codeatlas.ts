@@ -1,6 +1,8 @@
 export type {
   AblationQueryRequest,
   AblationQueryResponse,
+  AbstractionGraphResponse,
+  AbstractionQuery,
   ApiErrorResponse,
   BenchmarkRunsListResponse,
   CyclesResponse,
@@ -79,6 +81,8 @@ export type {
 } from '../../../../packages/core/src/types/retrieval.js';
 
 export type {
+  AbstractionBenchmarkSection,
+  AbstractionScaleTierResult,
   BenchmarkExportFormat,
   BenchmarkRunListItem,
   BenchmarkRunnerAdapter,
@@ -86,6 +90,7 @@ export type {
   BenchmarkSuiteResult,
   BenchmarkSuiteType,
   CochangeCommitSample,
+  GeneratedChartArtifact,
   GitCochangeBenchmarkSection,
   IncrementalBenchmarkSection,
   IncrementalChangeSet,
@@ -101,6 +106,22 @@ export type {
   SweBenchCaseResult,
 } from '../../../../packages/core/src/types/benchmark.js';
 
+export type {
+  AbstractionGraphResult,
+  AbstractionMode,
+  AbstractionModuleNode,
+  AbstractionOptions,
+  AbstractionSummary,
+  AbstractionSuperEdge,
+  DsmCell,
+  DsmMatrix,
+  HistogramBin,
+  LouvainCommunity,
+  LouvainResult,
+  MartinZone,
+} from '../../../../packages/core/src/types/abstraction.js';
+
+import type { GraphViewLevel } from '../../../../packages/core/src/types/api.js';
 import type {
   BenchmarkSuiteType,
 } from '../../../../packages/core/src/types/benchmark.js';
@@ -109,7 +130,9 @@ import type { RetrievalMode } from '../../../../packages/core/src/types/retrieva
 
 export type WorkbenchView = 'explorer' | 'impact' | 'retrieval' | 'metrics';
 
-export type GraphOverlayMode = 'language' | 'pagerank' | 'cycles';
+export type GraphExplorerLevel = GraphViewLevel | 'module' | 'community';
+
+export type GraphOverlayMode = 'language' | 'pagerank' | 'cycles' | 'layer' | 'zone';
 
 export type LanguageFilter = 'all' | 'ts_js' | 'python';
 
@@ -201,6 +224,7 @@ export const ALL_BENCHMARK_SUITES: readonly BenchmarkSuiteType[] = [
   'incremental',
   'git-cochange',
   'swebench-sample',
+  'abstraction',
 ] as const;
 
 export const BENCHMARK_SUITE_META: Readonly<
@@ -227,5 +251,9 @@ export const BENCHMARK_SUITE_META: Readonly<
   'swebench-sample': {
     label: 'SWE-bench Lite Sample',
     description: 'Đánh giá Ablation 4 chế độ trên tập tác vụ sửa lỗi có Ground Truth',
+  },
+  abstraction: {
+    label: 'Architectural Abstraction',
+    description: 'Đo Louvain Modularity Q, nén Supergraph, Robert C. Martin D & phân tầng DAG',
   },
 };

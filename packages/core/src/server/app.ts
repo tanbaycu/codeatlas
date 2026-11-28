@@ -4,7 +4,7 @@ import { serve, type ServerType } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
-import { analyzeImpact } from '../graph/index.js';
+import { analyzeImpact, buildAbstractionGraph } from '../graph/index.js';
 import {
   GitHubSourceError,
   GitHubSourceManager,
@@ -18,6 +18,8 @@ import { EmbeddingProviderError } from '../retrieval/index.js';
 import { SqliteGraphStore } from '../storage/index.js';
 import type {
   AblationQueryRequest,
+  AbstractionGraphResponse,
+  AbstractionMode,
   ApiErrorResponse,
   BenchmarkExportFormat,
   BenchmarkRunnerAdapter,
@@ -53,7 +55,7 @@ import type {
 } from '../types/index.js';
 import { formatMetricsCsv, formatMetricsMarkdownReport } from './exportFormatter.js';
 
-const API_VERSION = '0.3.0';
+const API_VERSION = '0.4.0';
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 4173;
 const DEFAULT_GRAPH_LIMIT = 1000;
@@ -88,7 +90,9 @@ const VALID_BENCHMARK_SUITES = new Set<BenchmarkSuiteType>([
   'incremental',
   'git-cochange',
   'swebench-sample',
+  'abstraction',
 ]);
+const VALID_ABSTRACTION_MODES = new Set<AbstractionMode>(['directory', 'community']);
 const VALID_BENCHMARK_PRESETS = new Set<BenchmarkScalePreset>(['quick', 'standard']);
 const VALID_BENCHMARK_FORMATS = new Set<BenchmarkExportFormat>([
   'json',
@@ -213,7 +217,75 @@ function parseEdgeKindsQuery(c: Context): { kinds?: EdgeKind[]; error?: string }
 }
 
 /**
- * Tạo Hono application cài đặt đầy đủ 20 REST API endpoints (Phase 1 + Phase 2 Retrieval + Phase 3 Benchmarks/Incremental)
+ * Dựng bảng tra cứu nhanh `nodeId -> NodeMetrics` từ SQLite để tái sử dụng giữa các endpoint phân tích.
+ */
+function loadNodeMetricsMap(
+  store: SqliteGraphStore,
+  repoId: string,
+): Map<string, NodeMetrics> {
+  const metricsById = new Map<string, NodeMetrics>();
+  for (const metric of store.loadNodeMetrics(repoId)) {
+    metricsById.set(metric.nodeId, metric);
+  }
+  return metricsById;
+}
+
+/**
+ * Kiểm tra sớm tham số query cho endpoint trừu tượng hóa kiến trúc trước khi truy vấn SQLite,
+ * tránh chạy Louvain/Martin trên ngưỡng vô nghĩa và chuẩn hóa mã lỗi `VALIDATION_ERROR`.
+ */
+function parseAbstractionQuery(c: Context): {
+  query?: { mode: AbstractionMode; depth: number; resolution: number };
+  error?: string;
+} {
+  const rawMode = c.req.query('mode');
+  let mode: AbstractionMode = 'directory';
+  if (rawMode !== undefined) {
+    const normalizedMode = rawMode.trim();
+    if (!VALID_ABSTRACTION_MODES.has(normalizedMode as AbstractionMode)) {
+      return {
+        error: `Invalid abstraction mode: "${rawMode}". Expected "directory" or "community".`,
+      };
+    }
+    mode = normalizedMode as AbstractionMode;
+  }
+
+  const rawDepth = c.req.query('depth');
+  let depth = 2;
+  if (rawDepth !== undefined) {
+    const trimmedDepth = rawDepth.trim();
+    const parsedDepth = trimmedDepth.length > 0 ? Number(trimmedDepth) : Number.NaN;
+    if (!Number.isInteger(parsedDepth) || parsedDepth < 1 || parsedDepth > 6) {
+      return {
+        error: `Invalid depth: "${rawDepth}". Expected an integer between 1 and 6.`,
+      };
+    }
+    depth = parsedDepth;
+  }
+
+  const rawResolution = c.req.query('resolution');
+  let resolution = 1.0;
+  if (rawResolution !== undefined) {
+    const trimmedResolution = rawResolution.trim();
+    const parsedResolution =
+      trimmedResolution.length > 0 ? Number(trimmedResolution) : Number.NaN;
+    if (
+      !Number.isFinite(parsedResolution) ||
+      parsedResolution < 0.1 ||
+      parsedResolution > 5.0
+    ) {
+      return {
+        error: `Invalid resolution: "${rawResolution}". Expected a finite number between 0.1 and 5.0.`,
+      };
+    }
+    resolution = parsedResolution;
+  }
+
+  return { query: { mode, depth, resolution } };
+}
+
+/**
+ * Tạo Hono application cài đặt đầy đủ 21 REST API endpoints (Phase 1–4)
  * theo chuẩn `api.ts` và tùy chọn phục vụ SPA tĩnh từ `apps/web/dist`.
  */
 export function createApiApp(options: CreateApiAppOptions): Hono {
@@ -480,10 +552,7 @@ export function createApiApp(options: CreateApiAppOptions): Hono {
       depth,
     });
 
-    const metricsById = new Map<string, NodeMetrics>();
-    for (const metric of store.loadNodeMetrics(repoId)) {
-      metricsById.set(metric.nodeId, metric);
-    }
+    const metricsById = loadNodeMetricsMap(store, repoId);
 
     let nodes = sub.getAllNodes();
     if (search) {
@@ -1283,6 +1352,39 @@ export function createApiApp(options: CreateApiAppOptions): Hono {
       'BENCHMARK_RUNNER_UNAVAILABLE',
       `BenchmarkRunnerAdapter is required to export format "${format}".`,
     );
+  });
+
+  // 21. GET /api/repos/:repoId/abstraction
+  app.get('/api/repos/:repoId/abstraction', (c) => {
+    const parsedQuery = parseAbstractionQuery(c);
+    if (parsedQuery.error || !parsedQuery.query) {
+      return jsonError(
+        c,
+        400,
+        'VALIDATION_ERROR',
+        parsedQuery.error ?? 'Invalid abstraction query parameters.',
+      );
+    }
+
+    const repoId = c.req.param('repoId');
+    const graph = store.loadGraph(repoId);
+    if (!graph) {
+      return jsonError(c, 404, 'REPO_NOT_FOUND', `Repository not found: ${repoId}`);
+    }
+
+    const metricsMap = loadNodeMetricsMap(store, repoId);
+    const abstraction = buildAbstractionGraph(graph, metricsMap, {
+      repoId,
+      mode: parsedQuery.query.mode,
+      depth: parsedQuery.query.depth,
+      resolution: parsedQuery.query.resolution,
+    });
+
+    const payload: AbstractionGraphResponse = {
+      ...abstraction,
+      repoId,
+    };
+    return c.json(payload);
   });
 
   // Đảm bảo mọi route `/api/*` không khớp đều trả JSON ApiErrorResponse thay vì SPA HTML.

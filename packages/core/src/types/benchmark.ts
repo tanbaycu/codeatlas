@@ -1,3 +1,7 @@
+import type {
+  AbstractionGraphResult,
+  AbstractionSummary,
+} from './abstraction.js';
 import type { StageTimingsMs } from './analysis.js';
 import type { EmbeddingProviderId, RetrievalMode } from './retrieval.js';
 
@@ -65,7 +69,8 @@ export type BenchmarkSuiteType =
   | 'performance'
   | 'incremental'
   | 'git-cochange'
-  | 'swebench-sample';
+  | 'swebench-sample'
+  | 'abstraction';
 
 /**
  * Mức độ quy mô chạy benchmark ('quick' cho demo/CI, 'standard' cho đánh giá đầy đủ).
@@ -218,7 +223,46 @@ export interface SweBenchBenchmarkSection {
 }
 
 /**
- * Kết quả tổng hợp của một phiên chạy Benchmark Suite Phase 3.
+ * Kết quả đo đạc khả năng mở rộng của bộ phân tích Trừu tượng hóa Kiến trúc theo từng quy mô tệp.
+ */
+export interface AbstractionScaleTierResult {
+  tier: string;
+  files: number;
+  symbols: number;
+  directoryModuleCount: number;
+  communityCount: number;
+  directoryModularityQ: number;
+  communityModularityQ: number;
+  compressionRatio: number;
+  meanMainSequenceDistance: number;
+  layerCount: number;
+  layerViolationCount: number;
+  buildMs: number;
+  louvainMs: number;
+}
+
+/**
+ * Kết quả benchmark đánh giá trừu tượng hóa kiến trúc (directory vs community Louvain).
+ */
+export interface AbstractionBenchmarkSection {
+  repoName: string;
+  directorySummary: AbstractionSummary;
+  communitySummary: AbstractionSummary;
+  scaleTiers: AbstractionScaleTierResult[];
+}
+
+/**
+ * Tệp biểu đồ vector SVG sinh không giao diện (headless) phục vụ chèn trực tiếp vào báo cáo luận văn.
+ */
+export interface GeneratedChartArtifact {
+  id: string;
+  filename: string;
+  title: string;
+  svg: string;
+}
+
+/**
+ * Kết quả tổng hợp của một phiên chạy Benchmark Suite Phase 3–4.
  */
 export interface BenchmarkSuiteResult {
   runId: string;
@@ -233,6 +277,7 @@ export interface BenchmarkSuiteResult {
   incremental?: IncrementalBenchmarkSection;
   gitCochange?: GitCochangeBenchmarkSection;
   sweBench?: SweBenchBenchmarkSection;
+  abstraction?: AbstractionBenchmarkSection;
 }
 
 /**
@@ -250,6 +295,7 @@ export interface BenchmarkRunListItem {
   avgIncrementalSpeedup?: number;
   graphAugMrr?: number;
   bm25Mrr?: number;
+  abstractionModularityQ?: number;
 }
 
 /**
@@ -282,4 +328,8 @@ export interface BenchmarkRunnerAdapter {
     contentType: string;
     extension: string;
   };
+  generateCharts?(
+    result: BenchmarkSuiteResult,
+    abstraction?: AbstractionGraphResult,
+  ): GeneratedChartArtifact[];
 }

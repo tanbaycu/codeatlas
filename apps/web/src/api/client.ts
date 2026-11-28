@@ -1,6 +1,8 @@
 import type {
   AblationQueryRequest,
   AblationQueryResponse,
+  AbstractionGraphResponse,
+  AbstractionQuery,
   ApiErrorResponse,
   BenchmarkExportFormat,
   BenchmarkRunsListResponse,
@@ -157,6 +159,29 @@ export function getRepoGraph(
   const qs = params.toString();
   const encodedRepo = encodeURIComponent(repoId);
   return requestJson<GraphViewResponse>(`/api/repos/${encodedRepo}/graph${qs ? `?${qs}` : ''}`);
+}
+
+/**
+ * Lấy đồ thị trừu tượng kiến trúc (Supergraph, Martin Metrics, DSM & Histograms) cho repo.
+ */
+export function getRepoAbstraction(
+  repoId: string,
+  query: AbstractionQuery = {},
+): Promise<AbstractionGraphResponse> {
+  const params = new URLSearchParams();
+  if (query.mode) params.set('mode', query.mode);
+  if (typeof query.depth === 'number' && Number.isFinite(query.depth)) {
+    params.set('depth', String(query.depth));
+  }
+  if (typeof query.resolution === 'number' && Number.isFinite(query.resolution)) {
+    params.set('resolution', String(query.resolution));
+  }
+
+  const qs = params.toString();
+  const encodedRepo = encodeURIComponent(repoId);
+  return requestJson<AbstractionGraphResponse>(
+    `/api/repos/${encodedRepo}/abstraction${qs ? `?${qs}` : ''}`,
+  );
 }
 
 export function getNodeDetail(repoId: string, nodeId: string): Promise<NodeDetailResponse> {

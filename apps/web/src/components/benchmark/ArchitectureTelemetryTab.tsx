@@ -22,6 +22,7 @@ import {
   type SupportedLanguage,
 } from '../../types/codeatlas.js';
 import { MetricCard } from '../MetricCard.js';
+import { AbstractionTelemetrySection } from './AbstractionTelemetrySection.js';
 
 interface ArchitectureTelemetryTabProps {
   activeRepo: RepoListItem;
@@ -622,6 +623,12 @@ export function ArchitectureTelemetryTab({
           </div>
         </section>
       </div>
+
+      {/* Trừu tượng hóa Kiến trúc (v0.4.0): Main Sequence, DSM, Histograms & Module Table */}
+      <AbstractionTelemetrySection
+        repoId={activeRepo.repoId}
+        onInspectNode={onInspectNode}
+      />
     </div>
   );
 }

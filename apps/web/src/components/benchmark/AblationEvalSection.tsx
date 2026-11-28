@@ -7,6 +7,7 @@ import {
   type RetrievalMode,
   type SweBenchBenchmarkSection,
 } from '../../types/codeatlas.js';
+import { GroupedMetricsBarChart } from '../charts/index.js';
 
 interface AblationEvalSectionProps {
   title: string;
@@ -57,6 +58,18 @@ export function AblationEvalSection({
     { key: 'ndcgAt10', label: 'NDCG@10' },
   ];
 
+  const ablationSeries = RETRIEVAL_MODE_ORDER.map((mode) => {
+    const meta = RETRIEVAL_MODE_META[mode];
+    const row = ablationByMode[mode];
+    return {
+      key: mode,
+      label: meta.shortTitle,
+      color: meta.accent,
+      values: chartMetrics.map((metric) => row?.[metric.key] ?? 0),
+      formatter: (value: number) => value.toFixed(3),
+    };
+  });
+
   return (
     <section className="space-y-4 rounded-xl border border-[#1F2937] bg-[#11161D] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -78,61 +91,16 @@ export function AblationEvalSection({
         ) : null}
       </div>
 
-      {/* Grouped Horizontal Bar Chart so sánh 4 chế độ */}
+      {/* Grouped Bar Chart SVG so sánh 4 chế độ + bảng số liệu */}
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="space-y-3 rounded-lg border border-[#1F2937] bg-[#161D27] p-4 lg:col-span-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8B949E]">
-              So sánh trực quan 4 Chế độ (0.00 – 1.00)
-            </h3>
-            <div className="flex flex-wrap gap-2 text-[10px] text-[#8B949E]">
-              {RETRIEVAL_MODE_ORDER.map((mode) => (
-                <span key={mode} className="inline-flex items-center gap-1">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: RETRIEVAL_MODE_META[mode].accent }}
-                  />
-                  <span>{RETRIEVAL_MODE_META[mode].shortTitle}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-3.5">
-            {chartMetrics.map((metric) => (
-              <div key={metric.key} className="space-y-1.5">
-                <div className="font-mono text-[11px] font-medium text-[#E6EDF3]">
-                  {metric.label}
-                </div>
-                <div className="space-y-1">
-                  {RETRIEVAL_MODE_ORDER.map((mode) => {
-                    const meta = RETRIEVAL_MODE_META[mode];
-                    const val = ablationByMode[mode]?.[metric.key] ?? 0;
-                    const widthPct = Math.min(100, Math.max(0, val * 100));
-                    return (
-                      <div key={mode} className="flex items-center gap-2">
-                        <span className="w-14 shrink-0 font-mono text-[10px] text-[#8B949E]">
-                          {meta.shortTitle}
-                        </span>
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#0B0F14]">
-                          <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${Math.max(widthPct, val > 0 ? 2 : 0)}%`,
-                              backgroundColor: meta.accent,
-                            }}
-                          />
-                        </div>
-                        <span className="w-11 shrink-0 text-right font-mono text-[10px] text-[#E6EDF3] tabular-nums">
-                          {val.toFixed(3)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
+        <div className="rounded-lg border border-[#1F2937] bg-[#161D27] p-4 lg:col-span-5">
+          <GroupedMetricsBarChart
+            title="So sánh 4 Chế độ Retrieval (0.00 – 1.00)"
+            categories={chartMetrics.map((m) => m.label)}
+            series={ablationSeries}
+            yMax={1}
+            height={250}
+          />
         </div>
 
         {/* Exact Metrics Table */}

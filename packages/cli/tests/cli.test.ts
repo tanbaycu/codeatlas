@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -231,5 +231,129 @@ describe('@codeatlas/cli', () => {
     };
     expect(benchOut.runId).toBeTruthy();
     expect(benchOut.sweBench?.casesEvaluated).toBeGreaterThanOrEqual(8);
+  }, 60_000);
+
+  it('runs abstract (--json, --mermaid, --svg) and benchmark --suite abstraction --charts-dir --report-out cleanly', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'codeatlas-cli-p4-'));
+    tempDirs.push(dir);
+    const dbPath = join(dir, 'cli-p4.db');
+    const svgOut = join(dir, 'nested', 'main-seq.svg');
+    const chartsDir = join(dir, 'artifacts', 'charts');
+    const reportOut = join(dir, 'artifacts', 'empirical-report.md');
+
+    const logs: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      logs.push(args.map(String).join(' '));
+    });
+
+    const program = createCliProgram();
+    program.exitOverride();
+
+    // 1. abstract --mode directory --json
+    await program.parseAsync([
+      'node',
+      'codeatlas',
+      'abstract',
+      FIXTURE_POLYGLOT_DIR,
+      '--mode',
+      'directory',
+      '--depth',
+      '2',
+      '--db',
+      dbPath,
+      '--json',
+    ]);
+    const dirAbstract = JSON.parse(logs.pop()!) as {
+      mode: string;
+      modules: unknown[];
+      summary: { moduleCount: number; modularityQ: number };
+    };
+    expect(dirAbstract.mode).toBe('directory');
+    expect(dirAbstract.modules.length).toBeGreaterThan(0);
+    expect(Number.isFinite(dirAbstract.summary.modularityQ)).toBe(true);
+
+    // 2. abstract --mode community --mermaid --svg <tmp-file>
+    await program.parseAsync([
+      'node',
+      'codeatlas',
+      'abstract',
+      FIXTURE_POLYGLOT_DIR,
+      '--mode',
+      'community',
+      '--resolution',
+      '1.1',
+      '--svg',
+      svgOut,
+      '--mermaid',
+      '--db',
+      dbPath,
+    ]);
+    const mermaidOut = logs.pop()!;
+    expect(mermaidOut).toContain('flowchart TB');
+    expect(existsSync(svgOut)).toBe(true);
+    const svgContent = readFileSync(svgOut, 'utf8');
+    expect(svgContent).toContain('<svg');
+    expect(svgContent).toContain('</svg>');
+
+    // 3. abstract default human-readable Vietnamese output
+    await program.parseAsync([
+      'node',
+      'codeatlas',
+      'abstract',
+      FIXTURE_POLYGLOT_DIR,
+      '--db',
+      dbPath,
+    ]);
+    const humanAbstract = logs.pop()!;
+    expect(humanAbstract).toContain('CodeAtlas Architectural Abstraction');
+    expect(humanAbstract).toContain('Modularity Q=');
+
+    // 4. benchmark --suite abstraction,swebench-sample --charts-dir --report-out --json
+    await program.parseAsync([
+      'node',
+      'codeatlas',
+      'benchmark',
+      FIXTURE_POLYGLOT_DIR,
+      '--suite',
+      'abstraction,swebench-sample',
+      '--provider',
+      'hashed-ngram',
+      '--scale',
+      'quick',
+      '--charts-dir',
+      chartsDir,
+      '--report-out',
+      reportOut,
+      '--db',
+      dbPath,
+      '--json',
+    ]);
+    const benchP4 = JSON.parse(logs.pop()!) as {
+      suites: string[];
+      abstraction?: { scaleTiers: unknown[] };
+    };
+    expect(benchP4.suites).toEqual(['abstraction', 'swebench-sample']);
+    expect(benchP4.abstraction?.scaleTiers.length).toBeGreaterThan(0);
+
+    const expectedCharts = [
+      'main-sequence-directory.svg',
+      'dsm-matrix.svg',
+      'main-sequence-community.svg',
+      'ablation-comparison.svg',
+      'scaling-throughput.svg',
+    ];
+    for (const filename of expectedCharts) {
+      const p = join(chartsDir, filename);
+      expect(existsSync(p)).toBe(true);
+      const xml = readFileSync(p, 'utf8');
+      expect(xml).toContain('<svg');
+      expect(xml).toContain('</svg>');
+    }
+
+    expect(existsSync(reportOut)).toBe(true);
+    const reportMd = readFileSync(reportOut, 'utf8');
+    expect(reportMd).toContain('flowchart TB');
+    expect(reportMd).toContain('charts/main-sequence-directory.svg');
+    expect(reportMd).toContain('charts/ablation-comparison.svg');
   }, 60_000);
 });

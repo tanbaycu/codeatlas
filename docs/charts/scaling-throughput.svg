@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="460" viewBox="0 0 880 460" role="img" aria-label="Scalability Curves &amp; Architectural Modularity Across Tiers">
+  <rect x="0.5" y="0.5" width="879" height="459" rx="12" fill="#0D1117" stroke="#30363D"/>
+  <text x="24" y="32" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Scalability Curves &amp; Architectural Modularity Across Tiers</text>
+  <text x="24" y="50" fill="#8B949E" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5">160 files @ 23.8 files/s | Community Q = 0.707 | 3 abstraction tiers | 3 indexing tiers</text>
+  <rect x="72" y="84" width="736" height="300" rx="6" fill="#161B22" stroke="#30363D"/>
+  <circle cx="80" cy="66" r="4.5" fill="#22D3EE"/>
+  <text x="90" y="70" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600">Directory Build (ms)</text>
+  <circle cx="252" cy="66" r="4.5" fill="#F59E0B"/>
+  <text x="262" y="70" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600">Louvain Community (ms)</text>
+  <circle cx="452" cy="66" r="4.5" fill="#10B981"/>
+  <text x="462" y="70" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600">Community Modularity Q (right)</text>
+  <line x1="72" y1="384.00" x2="808" y2="384.00" stroke="#21262D"/>
+  <text x="64" y="388.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">0.0</text>
+  <text x="816" y="388.00" text-anchor="start" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">0.00</text>
+  <line x1="72" y1="309.00" x2="808" y2="309.00" stroke="#21262D"/>
+  <text x="64" y="313.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">13.5</text>
+  <text x="816" y="313.00" text-anchor="start" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">0.25</text>
+  <line x1="72" y1="234.00" x2="808" y2="234.00" stroke="#21262D"/>
+  <text x="64" y="238.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">27.0</text>
+  <text x="816" y="238.00" text-anchor="start" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">0.50</text>
+  <line x1="72" y1="159.00" x2="808" y2="159.00" stroke="#21262D"/>
+  <text x="64" y="163.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">40.5</text>
+  <text x="816" y="163.00" text-anchor="start" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">0.75</text>
+  <line x1="72" y1="84.00" x2="808" y2="84.00" stroke="#21262D"/>
+  <text x="64" y="88.00" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">54.0</text>
+  <text x="816" y="88.00" text-anchor="start" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">1.00</text>
+  <text x="132.00" y="404" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700">80 files (286 sym)</text>
+  <text x="132.00" y="420" text-anchor="middle" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">C=2 · comp=99%</text>
+  <text x="440.00" y="404" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700">160 files (566 sym)</text>
+  <text x="440.00" y="420" text-anchor="middle" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">C=2 · comp=100%</text>
+  <text x="748.00" y="404" text-anchor="middle" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700">320 files (1126 sym)</text>
+  <text x="748.00" y="420" text-anchor="middle" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">C=2 · comp=100%</text>
+  <polyline points="132.00,316.64 440.00,305.53 748.00,210.72" fill="none" stroke="#22D3EE" stroke-width="2.2"/>
+  <polyline points="132.00,313.70 440.00,288.91 748.00,123.13" fill="none" stroke="#F59E0B" stroke-width="2.2"/>
+  <polyline points="132.00,234.96 440.00,234.99 748.00,235.02" fill="none" stroke="#10B981" stroke-width="2.2" stroke-dasharray="5 3"/>
+  <circle cx="132.00" cy="316.64" r="4.5" fill="#22D3EE"/>
+  <circle cx="132.00" cy="313.70" r="4.5" fill="#F59E0B"/>
+  <circle cx="132.00" cy="234.96" r="4.5" fill="#10B981"/>
+  <text x="132.00" y="305.70" text-anchor="middle" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">12.7ms</text>
+  <text x="132.00" y="226.96" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Q=0.50</text>
+  <circle cx="440.00" cy="305.53" r="4.5" fill="#22D3EE"/>
+  <circle cx="440.00" cy="288.91" r="4.5" fill="#F59E0B"/>
+  <circle cx="440.00" cy="234.99" r="4.5" fill="#10B981"/>
+  <text x="440.00" y="280.91" text-anchor="middle" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">17.1ms</text>
+  <text x="440.00" y="226.99" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Q=0.50</text>
+  <circle cx="748.00" cy="210.72" r="4.5" fill="#22D3EE"/>
+  <circle cx="748.00" cy="123.13" r="4.5" fill="#F59E0B"/>
+  <circle cx="748.00" cy="235.02" r="4.5" fill="#10B981"/>
+  <text x="748.00" y="115.13" text-anchor="middle" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">46.9ms</text>
+  <text x="748.00" y="227.02" text-anchor="middle" fill="#10B981" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Q=0.50</text>
+</svg>

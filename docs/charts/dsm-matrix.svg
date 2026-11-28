@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="408" viewBox="0 0 760 408" role="img" aria-label="Layer-Sorted Dependency Structure Matrix (Directory)">
+  <rect x="0.5" y="0.5" width="759" height="407" rx="12" fill="#0D1117" stroke="#30363D"/>
+  <text x="24" y="32" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Layer-Sorted Dependency Structure Matrix (Directory)</text>
+  <text x="24" y="50" fill="#8B949E" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5">7 modules (2 layers) | 1 super-edges | 0 cycles | 0 layer violations</text>
+  <rect x="175" y="140" width="224" height="224" fill="#161B22" stroke="#30363D"/>
+  <text x="167" y="160.80" text-anchor="end" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">L0 packages/core</text>
+  <text x="194.20" y="132" text-anchor="start" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" transform="rotate(-45 194.20 132)">packages/core</text>
+  <rect x="175" y="140" width="32" height="32" fill="#1E2633" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="207" y="140" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="239" y="140" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="271" y="140" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="303" y="140" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="335" y="140" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="367" y="140" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <text x="167" y="192.80" text-anchor="end" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">L0 (root)</text>
+  <text x="226.20" y="132" text-anchor="start" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" transform="rotate(-45 226.20 132)">(root)</text>
+  <rect x="175" y="172" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="207" y="172" width="32" height="32" fill="#1E2633" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="239" y="172" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="271" y="172" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="303" y="172" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="335" y="172" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="367" y="172" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <text x="167" y="224.80" text-anchor="end" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">L0 fixtures/sample-pol…</text>
+  <text x="258.20" y="132" text-anchor="start" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" transform="rotate(-45 258.20 132)">fixtures/sample-pol…</text>
+  <rect x="175" y="204" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="207" y="204" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="239" y="204" width="32" height="32" fill="#1E2633" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="271" y="204" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="303" y="204" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="335" y="204" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="367" y="204" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <text x="167" y="256.80" text-anchor="end" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">L0 fixtures/swebench-l…</text>
+  <text x="290.20" y="132" text-anchor="start" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" transform="rotate(-45 290.20 132)">fixtures/swebench-l…</text>
+  <rect x="175" y="236" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="207" y="236" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="239" y="236" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="271" y="236" width="32" height="32" fill="#1E2633" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="303" y="236" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="335" y="236" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="367" y="236" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <text x="167" y="288.80" text-anchor="end" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">L0 packages/benchmark</text>
+  <text x="322.20" y="132" text-anchor="start" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" transform="rotate(-45 322.20 132)">packages/benchmark</text>
+  <rect x="175" y="268" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="207" y="268" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="239" y="268" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="271" y="268" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="303" y="268" width="32" height="32" fill="#1E2633" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="335" y="268" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="367" y="268" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <text x="167" y="320.80" text-anchor="end" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">L0 packages/cli</text>
+  <text x="354.20" y="132" text-anchor="start" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" transform="rotate(-45 354.20 132)">packages/cli</text>
+  <rect x="175" y="300" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="207" y="300" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="239" y="300" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="271" y="300" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="303" y="300" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="335" y="300" width="32" height="32" fill="#1E2633" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="367" y="300" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <text x="167" y="352.80" text-anchor="end" fill="#E6EDF3" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">L1 apps/web</text>
+  <text x="386.20" y="132" text-anchor="start" fill="#8B949E" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" transform="rotate(-45 386.20 132)">apps/web</text>
+  <rect x="175" y="332" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="207" y="332" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="239" y="332" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="271" y="332" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="303" y="332" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="335" y="332" width="32" height="32" fill="transparent" stroke="#21262D" stroke-width="0.75"/>
+  <rect x="367" y="332" width="32" height="32" fill="#1E2633" stroke="#21262D" stroke-width="0.75"/>
+  <line x1="175" y1="332" x2="399" y2="332" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="1.25" stroke-dasharray="4 3"/>
+  <line x1="367" y1="140" x2="367" y2="364" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="1.25" stroke-dasharray="4 3"/>
+  <rect x="177" y="334" width="28" height="28" rx="3" fill="#22D3EE" fill-opacity="1.00" stroke="#22D3EE" stroke-width="1"/>
+  <text x="191.00" y="353.04" text-anchor="middle" fill="#0D1117" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="700">6</text>
+  <rect x="419" y="140" width="321" height="175" rx="8" fill="#161B22" stroke="#30363D"/>
+  <text x="431" y="164" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12" font-weight="700">DSM Cell Legend</text>
+  <rect x="431" y="182" width="14" height="14" rx="2" fill="#22D3EE" fill-opacity="0.8"/>
+  <text x="453" y="193" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11">Valid Layer Dep</text>
+  <rect x="431" y="208" width="14" height="14" rx="2" fill="#F59E0B" fill-opacity="0.85"/>
+  <text x="453" y="219" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11">Layer Violation</text>
+  <rect x="431" y="234" width="14" height="14" rx="2" fill="#F43F5E" fill-opacity="0.9"/>
+  <text x="453" y="245" fill="#E6EDF3" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11">Cyclic SCC</text>
+  <text x="431" y="274" fill="#8B949E" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.5">Row depends on Col</text>
+  <text x="431" y="292" fill="#8B949E" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.5">Showing 7/7 modules</text>
+</svg>

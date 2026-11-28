@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildAbstractionSigmaGraph,
   buildSigmaGraph,
   computeGraphFocusSets,
   EDGE_KIND_COLORS,
   recomputeForceLayout,
   WORKBENCH_COLORS,
 } from './buildSigmaGraph.js';
-import type { GraphEdge, GraphViewNode, ImpactResult } from '../types/codeatlas.js';
+import type {
+  AbstractionGraphResult,
+  GraphEdge,
+  GraphViewNode,
+  ImpactResult,
+} from '../types/codeatlas.js';
 
 function makeSampleNodes(): GraphViewNode[] {
   return [
@@ -366,5 +372,185 @@ describe('buildSigmaGraph', () => {
     expect(focus.focusedNodes?.has('sym:js/helper.js#formatTag')).toBe(false);
     expect(focus.focusedEdges?.has('IMPORTS:file:ts/service.ts->file:ts/cycleA.ts')).toBe(true);
     expect(focus.focusedEdges?.has('CALLS:file:ts/service.ts->file:ts/cycleA.ts')).toBe(false);
+  });
+
+  it('xây dựng Supergraph trừu tượng (Module/Community) đúng màu Layer, Zone, Cycles và tọa độ hữu hạn', () => {
+    const emptyAbstraction: AbstractionGraphResult = {
+      mode: 'directory',
+      modules: [],
+      edges: [],
+      cycles: [],
+      dsm: { moduleIds: [], labels: [], layers: [], cells: [], maxWeight: 0 },
+      summary: {
+        mode: 'directory',
+        depth: 2,
+        resolution: 1,
+        baseNodeCount: 0,
+        baseEdgeCount: 0,
+        moduleCount: 0,
+        superEdgeCount: 0,
+        compressionRatio: 1,
+        modularityQ: 0,
+        layerCount: 0,
+        moduleCycleCount: 0,
+        layerViolationCount: 0,
+        meanInstability: 0,
+        meanAbstractness: 0,
+        meanMainSequenceDistance: 0,
+        pageRankGini: 0,
+        zoneCounts: { mainSequence: 0, zoneOfPain: 0, zoneOfUselessness: 0 },
+        instabilityHistogram: [],
+        degreeHistogram: [],
+        computeTimeMs: 0,
+      },
+      generatedAt: '2026-11-28T00:00:00.000Z',
+    };
+
+    const emptyBuilt = buildAbstractionSigmaGraph(emptyAbstraction, 'layer', 0);
+    expect(emptyBuilt.stats.nodeCount).toBe(0);
+    expect(emptyBuilt.stats.edgeCount).toBe(0);
+
+    const sampleAbstraction: AbstractionGraphResult = {
+      ...emptyAbstraction,
+      mode: 'community',
+      modules: [
+        {
+          id: 'mod:core',
+          label: 'packages/core',
+          mode: 'community',
+          memberNodeIds: ['file:packages/core/a.ts'],
+          filePaths: ['packages/core/a.ts', 'packages/core/b.ts'],
+          fileCount: 2,
+          symbolCount: 14,
+          abstractSymbolCount: 6,
+          locTotal: 420,
+          avgComplexity: 3.2,
+          pageRankSum: 0.45,
+          afferentCoupling: 5,
+          efferentCoupling: 1,
+          instability: 0.17,
+          abstractness: 0.8,
+          distanceFromMainSequence: 0.03,
+          zone: 'main-sequence',
+          cohesion: 0.82,
+          layer: 0,
+          inCycle: false,
+          dominantLanguage: 'typescript',
+          languageBreakdown: { typescript: 2 },
+        },
+        {
+          id: 'mod:api',
+          label: 'apps/api',
+          mode: 'community',
+          memberNodeIds: ['file:apps/api/server.ts'],
+          filePaths: ['apps/api/server.ts'],
+          fileCount: 1,
+          symbolCount: 8,
+          abstractSymbolCount: 0,
+          locTotal: 200,
+          avgComplexity: 4.1,
+          pageRankSum: 0.22,
+          afferentCoupling: 1,
+          efferentCoupling: 3,
+          instability: 0.75,
+          abstractness: 0.9,
+          distanceFromMainSequence: 0.65,
+          zone: 'zone-of-uselessness',
+          cohesion: 0.5,
+          layer: 2,
+          inCycle: true,
+          sccId: 'scc-mod-1',
+          dominantLanguage: 'python',
+          languageBreakdown: { python: 1 },
+        },
+      ],
+      edges: [
+        {
+          id: 'super:api->core',
+          source: 'mod:api',
+          target: 'mod:core',
+          weight: 3.5,
+          edgeCount: 4,
+          dominantKind: 'IMPORTS',
+          kindBreakdown: { IMPORTS: 4 },
+          isCyclic: false,
+          isLayerViolation: false,
+        },
+        {
+          id: 'super:core->api',
+          source: 'mod:core',
+          target: 'mod:api',
+          weight: 1.5,
+          edgeCount: 2,
+          dominantKind: 'CALLS',
+          kindBreakdown: { CALLS: 2 },
+          isCyclic: true,
+          isLayerViolation: true,
+        },
+      ],
+    };
+
+    const byZone = buildAbstractionSigmaGraph(sampleAbstraction, 'zone', 25);
+    expect(byZone.graph.order).toBe(2);
+    expect(byZone.graph.size).toBe(2);
+    expect(byZone.graph.getNodeAttribute('mod:core', 'shape')).toBe('diamond');
+    expect(byZone.graph.getNodeAttribute('mod:core', 'isSupernode')).toBe(true);
+    expect(byZone.graph.getNodeAttribute('mod:core', 'color')).toBe('#10B981');
+    expect(byZone.graph.getNodeAttribute('mod:api', 'color')).toBe('#F59E0B');
+    expect(byZone.graph.getEdgeAttribute('super:core->api', 'color')).toBe(
+      WORKBENCH_COLORS.cycleCrimson,
+    );
+    expect(byZone.graph.getEdgeAttribute('super:core->api', 'isLayerViolation')).toBe(true);
+    byZone.graph.forEachNode((_id, attrs) => {
+      expect(Number.isFinite(attrs.x)).toBe(true);
+      expect(Number.isFinite(attrs.y)).toBe(true);
+    });
+
+    const byCycles = buildAbstractionSigmaGraph(sampleAbstraction, 'cycles', 10);
+    expect(byCycles.graph.getNodeAttribute('mod:api', 'color')).toBe(
+      WORKBENCH_COLORS.cycleCrimson,
+    );
+    expect(byCycles.graph.getNodeAttribute('mod:core', 'color')).toBe(WORKBENCH_COLORS.mutedNode);
+
+    // Đồ thị supergraph ít module (7 node, 1 cạnh) phải giữ kích thước screen-px gọn (10..18) và phân tách rộng
+    const sparseModules = Array.from({ length: 7 }, (_, i) => ({
+      ...sampleAbstraction.modules[0]!,
+      id: `mod:m${i}`,
+      label: `dir-${i}`,
+      fileCount: i === 0 ? 40 : 4,
+      layer: i % 3,
+    }));
+    const sparseBuilt = buildAbstractionSigmaGraph(
+      {
+        ...sampleAbstraction,
+        mode: 'directory',
+        modules: sparseModules,
+        edges: [
+          {
+            id: 'super:m0->m1',
+            source: 'mod:m0',
+            target: 'mod:m1',
+            weight: 1,
+            edgeCount: 1,
+            dominantKind: 'IMPORTS',
+            kindBreakdown: { IMPORTS: 1 },
+            isCyclic: false,
+            isLayerViolation: false,
+          },
+        ],
+      },
+      'layer',
+      95,
+    );
+    const xs: number[] = [];
+    const ys: number[] = [];
+    sparseBuilt.graph.forEachNode((_id, attrs) => {
+      expect(attrs.size).toBeGreaterThanOrEqual(10);
+      expect(attrs.size).toBeLessThanOrEqual(18);
+      xs.push(attrs.x);
+      ys.push(attrs.y);
+    });
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(120);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(120);
   });
 });

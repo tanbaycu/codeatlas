@@ -1,4 +1,8 @@
 import type {
+  AbstractionGraphResult,
+  AbstractionMode,
+} from './abstraction.js';
+import type {
   ImpactDirection,
   ImpactResult,
   NodeMetrics,
@@ -380,3 +384,19 @@ export interface BenchmarkRunsListResponse {
 export interface RunBenchmarkResponse {
   run: BenchmarkSuiteResult;
 }
+
+/**
+ * Tham số query cho GET /api/repos/:repoId/abstraction
+ */
+export interface AbstractionQuery {
+  mode?: AbstractionMode;
+  depth?: number;
+  resolution?: number;
+}
+
+/**
+ * Phản hồi của GET /api/repos/:repoId/abstraction
+ */
+export type AbstractionGraphResponse = AbstractionGraphResult & {
+  repoId: string;
+};

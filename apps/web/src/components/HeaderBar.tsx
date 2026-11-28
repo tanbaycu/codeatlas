@@ -85,7 +85,7 @@ export function HeaderBar({
                 CodeAtlas
               </span>
               <span className="hidden rounded border border-[#1F2937] bg-[#161D27] px-1.5 py-0.5 font-mono text-[10px] text-[#22D3EE] sm:inline-block">
-                PHASE 3
+                PHASE 4
               </span>
             </div>
             <p className="hidden text-[11px] text-[#8B949E] md:block">
